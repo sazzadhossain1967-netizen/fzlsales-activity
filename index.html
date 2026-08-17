@@ -1,0 +1,2101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<title>FieldPunch — Sales Force Tracker</title>
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f2540">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="icons/icon-16.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FieldPunch">
+<meta name="mobile-web-app-capable" content="yes">
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root{
+    --navy:#0f2540;
+    --navy-2:#16345c;
+    --coral:#ff6a4d;
+    --coral-2:#e2543a;
+    --cream:#f6f1e9;
+    --paper:#ffffff;
+    --ink:#16232f;
+    --muted:#6c7a89;
+    --line:#e4ddd0;
+    --on:#1f9d63;
+    --off:#9aa5b1;
+    --danger:#d84a3f;
+    --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:var(--sans);
+    background:var(--cream);
+    color:var(--ink);
+    min-height:100vh;
+  }
+  .shell{
+    max-width:480px;
+    margin:0 auto;
+    min-height:100vh;
+    background:var(--paper);
+    box-shadow:0 0 40px rgba(15,37,64,0.08);
+    display:flex;
+    flex-direction:column;
+  }
+  .topbar{
+    background:var(--navy);
+    background-image:linear-gradient(135deg, var(--navy) 0%, var(--navy-2) 100%);
+    color:#fff;
+    padding:18px 20px 16px;
+    position:relative;
+  }
+  .topbar .brand{
+    font-size:11px;
+    letter-spacing:2.5px;
+    text-transform:uppercase;
+    color:rgba(255,255,255,0.55);
+    font-weight:600;
+    margin-bottom:2px;
+  }
+  .topbar h1{
+    font-size:20px;
+    margin:0;
+    font-weight:700;
+    letter-spacing:-0.2px;
+  }
+  .topbar .sub{
+    font-size:13px;
+    color:rgba(255,255,255,0.65);
+    margin-top:3px;
+  }
+  .switch-role{
+    position:absolute;
+    top:18px; right:18px;
+    background:rgba(255,255,255,0.1);
+    border:1px solid rgba(255,255,255,0.2);
+    color:#fff;
+    font-size:11px;
+    padding:6px 10px;
+    border-radius:20px;
+    cursor:pointer;
+  }
+  .content{flex:1; padding:20px; padding-bottom:40px;}
+  .card{
+    background:var(--paper);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:18px;
+    margin-bottom:16px;
+  }
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    width:100%;
+    padding:15px 16px;
+    border-radius:12px;
+    border:none;
+    font-size:15px;
+    font-weight:700;
+    cursor:pointer;
+    font-family:var(--sans);
+  }
+  .btn-primary{background:var(--coral); color:#fff;}
+  .btn-primary:active{background:var(--coral-2);}
+  .btn-navy{background:var(--navy); color:#fff;}
+  .btn-outline{background:transparent; color:var(--navy); border:1.5px solid var(--navy);}
+  .btn-danger{background:var(--danger); color:#fff;}
+  .btn-ghost{background:var(--cream); color:var(--ink); font-weight:600;}
+  .btn:disabled{opacity:0.4; cursor:not-allowed;}
+  input[type=text], input[type=date], select, textarea{
+    width:100%;
+    padding:12px 14px;
+    border-radius:10px;
+    border:1.5px solid var(--line);
+    font-size:15px;
+    font-family:var(--sans);
+    background:#fff;
+    color:var(--ink);
+  }
+  label.field-label{
+    display:block; font-size:12px; font-weight:700; color:var(--muted);
+    text-transform:uppercase; letter-spacing:1px; margin-bottom:6px;
+  }
+  .field{margin-bottom:14px;}
+
+  /* --- Signature element: duty ring --- */
+  .duty-wrap{display:flex; flex-direction:column; align-items:center; padding:14px 0 6px;}
+  .duty-ring{
+    width:168px; height:168px;
+    border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    position:relative;
+    background:radial-gradient(circle at 50% 40%, #fff 0%, var(--cream) 100%);
+    border:3px solid var(--off);
+    transition:border-color .3s;
+  }
+  .duty-ring.on{
+    border-color:var(--on);
+    box-shadow:0 0 0 8px rgba(31,157,99,0.08), 0 0 24px rgba(31,157,99,0.25);
+  }
+  .duty-ring .inner{
+    text-align:center;
+  }
+  .duty-ring .status-dot{
+    width:9px; height:9px; border-radius:50%;
+    background:var(--off);
+    display:inline-block; margin-right:6px;
+  }
+  .duty-ring.on .status-dot{background:var(--on); box-shadow:0 0 8px var(--on);}
+  .duty-ring .status-word{
+    font-size:12px; font-weight:800; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted);
+  }
+  .duty-ring.on .status-word{color:var(--on);}
+  .duty-ring .clock{
+    font-family:var(--mono);
+    font-size:26px;
+    font-weight:700;
+    color:var(--navy);
+    margin-top:6px;
+  }
+  .duty-ring .clock-label{font-size:11px; color:var(--muted); margin-top:2px;}
+
+  .stat-row{display:flex; gap:10px; margin-top:16px;}
+  .stat{
+    flex:1; text-align:center; background:var(--cream); border-radius:10px; padding:10px 6px;
+  }
+  .stat .num{font-family:var(--mono); font-size:18px; font-weight:700; color:var(--navy);}
+  .stat .lbl{font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:0.5px; margin-top:2px;}
+
+  .visit-item{
+    display:flex; gap:12px; padding:12px 0; border-bottom:1px solid var(--line);
+  }
+  .visit-item:last-child{border-bottom:none;}
+  .visit-time{
+    font-family:var(--mono); font-size:12px; color:var(--muted); width:52px; flex-shrink:0; padding-top:2px;
+  }
+  .visit-dot{width:8px;height:8px;border-radius:50%;background:var(--coral); margin-top:6px; flex-shrink:0;}
+  .visit-body{flex:1;}
+  .visit-client{font-weight:700; font-size:14px;}
+  .visit-notes{font-size:13px; color:var(--muted); margin-top:2px;}
+  .visit-loc{font-size:11px; color:var(--muted); font-family:var(--mono); margin-top:3px;}
+
+  .empty{text-align:center; padding:30px 10px; color:var(--muted); font-size:14px;}
+
+  .toast{
+    position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
+    background:var(--navy); color:#fff; padding:11px 20px; border-radius:30px;
+    font-size:13px; font-weight:600; z-index:999; box-shadow:0 8px 20px rgba(0,0,0,0.2);
+    max-width:90%; text-align:center;
+  }
+  .toast.err{background:var(--danger);}
+
+  .modal-bg{
+    position:fixed; inset:0; background:rgba(15,23,31,0.5); display:flex; align-items:flex-end;
+    z-index:900;
+  }
+  .modal{
+    background:#fff; width:100%; max-width:480px; margin:0 auto; border-radius:18px 18px 0 0;
+    padding:22px 20px 26px; max-height:85vh; overflow-y:auto;
+  }
+  .modal h3{margin:0 0 16px; font-size:17px;}
+  .modal-close{float:right; background:none; border:none; font-size:20px; color:var(--muted); cursor:pointer;}
+
+  .role-pick{display:flex; flex-direction:column; gap:14px; margin-top:20px;}
+  .role-card{
+    border:1.5px solid var(--line); border-radius:14px; padding:20px; cursor:pointer; text-align:left;
+  }
+  .role-card .rtitle{font-weight:800; font-size:16px; color:var(--navy);}
+  .role-card .rsub{font-size:13px; color:var(--muted); margin-top:4px;}
+
+  .badge{
+    display:inline-block; padding:3px 9px; border-radius:20px; font-size:11px; font-weight:700;
+  }
+  .badge.on{background:rgba(31,157,99,0.12); color:var(--on);}
+  .badge.warn{background:rgba(230,159,0,0.15); color:#b06f00;}
+  .badge.miss{background:rgba(216,74,63,0.12); color:var(--danger);}
+  .badge.off{background:rgba(154,165,177,0.18); color:var(--muted);}
+
+  table.admin-table{width:100%; border-collapse:collapse; font-size:13px;}
+  table.admin-table th{
+    text-align:left; font-size:10px; text-transform:uppercase; letter-spacing:0.5px; color:var(--muted);
+    padding:6px 6px; border-bottom:1.5px solid var(--line);
+  }
+  table.admin-table td{padding:9px 6px; border-bottom:1px solid var(--line); vertical-align:top;}
+  table.admin-table tr:last-child td{border-bottom:none;}
+  .rep-row{cursor:pointer;}
+  .rep-name-cell{font-weight:700;}
+
+  .tabs{display:flex; gap:6px; margin-bottom:16px;}
+  .tab{
+    flex:1; text-align:center; padding:10px; border-radius:10px; font-size:12px; font-weight:700;
+    background:var(--cream); color:var(--muted); cursor:pointer;
+  }
+  .tab.active{background:var(--navy); color:#fff;}
+
+  #map{width:100%; height:280px; border-radius:12px; margin-top:10px;}
+
+  .link-btn{background:none; border:none; color:var(--coral); font-weight:700; font-size:13px; cursor:pointer; padding:0;}
+
+  .top-actions{display:flex; gap:10px; margin-top:14px;}
+
+  ::placeholder{color:#a9b2ba;}
+</style>
+</head>
+<body>
+<div class="shell" id="shell">
+  <div id="app"></div>
+</div>
+
+<script>
+/* ===================== STATE ===================== */
+let state = {
+  screen: 'loading',      // loading | rolePick | repSetup | repPinLogin | repPinSetup | repChangePin |
+                           // rep | adminLogin | admin | adminPlan | adminManage
+  myRepId: null,
+  myRepName: null,
+  today: todayStr(),
+  todayRecord: null,      // this rep's record for today
+  todayPlan: null,        // this rep's assigned plan for today (or null)
+  pendingPlanItemId: null,// plan item currently being checked in against
+  pendingRep: null,       // {id, name} — rep identity being verified/created on the PIN screens
+  reps: [],               // shared rep directory (each rep may carry a pinHash once set)
+  parties: {},            // shared party allocation store: {repId: [partyName,...]} (admin-editable)
+  partyRequests: [],      // shared queue of "please allocate me this party" requests from reps
+  admins: [],             // shared admin account list: [{username, passwordHash}] — capped at 2
+  currentAdminUsername: null,
+  pingTimer: null,
+  adminPollTimer: null,
+  admin: {
+    date: todayStr(),
+    records: [],
+    plans: {},              // repId -> plan for state.admin.date
+    loading: false,
+    lastSync: null,
+    syncError: null,
+    tab: 'list',           // list | map | log
+    expandedRepId: null,
+    map: null,
+    log: {
+      from: dateOffsetStr(-6),
+      to: todayStr(),
+      repId: '',            // '' = all executives
+      rows: [],
+      loading: false,
+      loaded: false
+    }
+  },
+  adminManageTab: 'parties', // parties | admins | requests
+  adminManageRepId: '',
+  adminPlanDraft: null,    // {repId, repName, date, items:[{client}]}
+  myPlanDraft: null,       // this rep's own draft: {items:[{client}]}
+  modal: null              // 'checkin' | 'myPlan' | 'partyRequest' | null
+};
+
+// Bootstrap-only fallback: lets the very first admin in after a fresh deploy, before any
+// real admin account has been created via Manage → Admins. Once a real admin account exists
+// in the shared `admins` store, this fallback is never consulted again.
+const BOOTSTRAP_ADMIN = { username: 'admin', password: 'Sales@2025' };
+
+/* ===================== PARTY DIRECTORY (per Sales Rep) =====================
+   Seeded from the company's Party-against-Executive list. Each rep's assigned
+   parties are scoped to that rep only, everywhere in the app. */
+const DEFAULT_REPS = [{"id":"abu-saeed","name":"Abu Saeed"},{"id":"al-amin","name":"Al Amin"},{"id":"almas-hossain","name":"Almas Hossain"},{"id":"asha-rani-dey-tuly","name":"Asha Rani Dey Tuly"},{"id":"bodiuzzaman","name":"Bodiuzzaman"},{"id":"corporate","name":"CORPORATE"},{"id":"habib-chowdhury","name":"Habib Chowdhury"},{"id":"hamiduzzaman-pappu","name":"Hamiduzzaman Pappu"},{"id":"jobied-hossain","name":"Jobied Hossain"},{"id":"joy-pandit","name":"Joy Pandit"},{"id":"joynal-abedin","name":"Joynal Abedin"},{"id":"mashiur-rahman","name":"Mashiur Rahman"},{"id":"masud","name":"Masud"},{"id":"md-nahid-uddin-shaikh","name":"Md. Nahid Uddin Shaikh"},{"id":"mohammad-alauddin","name":"Mohammad Alauddin"},{"id":"monzur-elahi","name":"Monzur Elahi"},{"id":"mr-rajon","name":"Mr Rajon"},{"id":"mr-rasel","name":"Mr Rasel"},{"id":"mr-shohan","name":"Mr Shohan"},{"id":"mr-tanvir","name":"Mr Tanvir"},{"id":"rabbi-sheikh","name":"Rabbi Sheikh"},{"id":"rajib-sarker-rana","name":"Rajib Sarker Rana"},{"id":"shafiul-azam-chowdhury","name":"Shafiul Azam Chowdhury"},{"id":"shahabuddin-mina-sabu","name":"Shahabuddin Mina Sabu"},{"id":"shakhawat-hossain-faruk","name":"Shakhawat Hossain Faruk"},{"id":"sk-abir-kamal","name":"SK Abir Kamal"},{"id":"swapon-kumar","name":"Swapon Kumar"},{"id":"tawhidul-islam","name":"Tawhidul Islam"},{"id":"washim-hossen","name":"Washim Hossen"}];
+const PARTY_DB = {"abu-saeed":["GREEN LIFE KNIT COMPOSITE","NAFISA INT TRADING (BD) LTD","CRYSTAL VESTITI LTD","WINDY GROUP","AKM KNIT","TM Group","DEKKO LEGACY GROUP"],"al-amin":["DSL GROUP","NKM FASHION LTD","AFIYA KNITWEAR LTD","UNITY FABRICS LTD","SIRAJGONJ FASHION LTD","TEX TUNE BANGLADESH LTD","GRADE ONE ACCESSORIES","BEST STYLE COMPOSITE LTD.","APPARELS VILLAGE LIMITED","ALYANA FASHION LTD.","TEXEYE SOURCING","TRASCO APPARELS LTD.","Fashion Comfort BD Limited","Optimum Fashion Wear Ltd.","ELEGANT SOURCING","International Trading Services Ltd","ASROTEX GROUP","NRR FASHION LTD","NEXT SKIN","DOT TEX INDUSTRY","BID AND BUY","Fashion Floor BD Ltd","CONCORD VENTURES EXPORTS","ZISAS FASHION LTD.","KAPPA FASHION WEAR LIMITED","TEX SOURCING CO","SUA SOURCING LIMITED","PIONEER CASUAL WEAR LTD.","URBAN GLOBAL LTD","CROWN KNITWEAR LTD.","RAM APPAREL LTD.","FAIR APPARELS LIMITED","TEX INDUSTRY","CREATIVE EXPORT & ACCESSORIES LTD","COMFORT COLLECTION.","TUBA CORPORATION","Glamour Dresses Limited","LIBERTY KNITWEAR LTD","ESQUISS FASHION","TEX MERCHANT LTD","ALEYA APPARELS LTD.","SF SWEATERS LIMITED","BLUE WING TEX INTERNATIONAL","Padma Satel Arab Fashions Ltd","SARA FASHIONWEAR LTD","SHEPHERD JEANS LIMITED","BADHAN KNIT FASHION LTD.","FAME APPARELS LTD.","BEST DRESS WEAR LTD","ZIOFY APPAREL LTD.","SOUTHERN DESIGNERS LTD"],"almas-hossain":["Islam Knit Designs Ltd.","SIGNET ENTERPRISES LTD","SPACE SWEATER LIMITED.","EARTH FASHION LTD.","SYNERGIES SOURCE BANGLADESH LTD.","SNOWTEX GROUP","Mavis Garments Ltd.","TEX INTERNATIONAL LTD","SMUG SWEATER LTD.","DENIM VENTURE LTD.","AMEX KNITTING & DYEING INDUSTRIES LTD.","COTTON BRIDGE"],"asha-rani-dey-tuly":["Renaissance Apparels Limited","TEX TERRAIN","RAYONTEX LTD.","FORTIS GROUP","TEXTIL FASHION","TB SOURCING","TRIPLE SEVEN APPARELS LTD"],"bodiuzzaman":["ALPS APPARELS LIMITED","POLO COMPOSITE LIMITED","PRIME SWEATER LIMITED","SINHA Knit and Denims Limited.","SHINHA KNIT INDUSTRIES LTD","TOP LAND INTERNATIONAL","PRIMODIAL INDUSTRIES LTD","SB DESIGNS LIMITED","CUTE DRESS INDUSTRY LIMITED"],"corporate":["FORTUNE STOCK","GREENLAND GARMENTS LIMITED","BOSTON SPORTSWEAR MFG. LTD.","TEX XPRESSION BD","AFRAH DRESSES LIMITED","JAHARA FASHION LTD.","AQSA KNIT COMPOSITE LTD","TRENT  SHOES  LIMITED","KDS FASHION LTD","Apparel Promoters Ltd.","TEXOLlINE APPARELS LIMITED","NAHID ZIPPER (CORPORATE)","Vanguard Garments Ltd."],"habib-chowdhury":["LC WIKIKI","BD. DESIGNS PVT LTD","SEWTECH FASHIONS LIMITED","DBS GROUP","ENERGYPAC FASHION LIMITED","FASHION SUMMIT LTD","LIANG FASHION (BD) LTD","P.D.S FAR EAST LTD","DESIGNER FASHION LTD","PENGNUO GROUP LTD"],"hamiduzzaman-pappu":["Graphics Textiles Limited","M.M KNITWEAR LTD.","Latest Garments Ltd","Dhaka Knitting Ltd.","BANGA FASHION LIMITED","Z.H ACCESSORISE INTERNATIONAL","KNIT PLUS LIMITED","TAQWA FABRICS LIMITED","RGR SWEATER LIMITED","NORTHERN FASHION LTD","TG321 COMPANY LIMITED","NETWORK CLOTHING LTD","ADURY APPARELS LIMITED"],"jobied-hossain":["SKOPE APPARELS LTD"],"joy-pandit":["GREEN LIFE KNIT COMPOSITE","STM Corporation","Fardar Fashions Ltd."],"joynal-abedin":["RELIABLE SOURCING LTD","ASROTEX GROUP","SHAMSER KNIT FASHIONS LTD.","JEANS BEST BD","MATRIX APPARELS LIMITED","Sensible Fashion (Pvt.) Ltd. (J)","KD SOURCING INTERNATIONAL LTD","CLASSIC FASHION","SPIDER SOURCING BD LTD","AB MART FASHION WEAR LTD.","KNIT VALLEY FASHION LTD","KNIT BAZAR (PVT.) LTD","A PLUS INDUSTRIES LTD","Barnali Textile & Printing Ind. Ltd.","ABSOLUTE QUALITY WEAR LTD","ORIENTAL FASHION LTD","STITCH BD LTD","Pole Star Fashion Design Ltd.","ECOFACT LIMITED"],"mashiur-rahman":["LC WIKIKI","Metro Knitting and Dyeing Mills Limited","FASHION SUMMIT LTD","EAST WEST INDUSTRIAL PARK LTD","ZEE FASHION LTD","DESIGNER FASHION LTD","ENERGYPAC FASHION LIMITED","Advance Attaire Ltd","Knit Concern Ltd.","TM Group"],"masud":["NEW HORIZON BD, LIMITED","SILK ROUTE DESIGN LIMITED","NELIMA FASHION WEAR LTD"],"md-nahid-uddin-shaikh":["RELIANT FASHION","BLS DESIGNS","Simple Approach Ltd.","TOSRIFA INDUSTRIES","Dressify Apparels","COTTON CLUB BD LTD","Impex Corea","LISHO SOURCING BD LTD.","Oxford Knit Composite Ltd.","NATURAL DENIMS LTD.","SUPREME SOURCING FZE.","Pretty Composite textle Ltd.","ETHICS DESIGN LTD.","FIBER TEX LIMITED","MAX SWEATER (BD) LTD."],"mohammad-alauddin":["N.Q.S SOURCING LTD","FASHION LINKERS LTD"],"monzur-elahi":["MNR Design Ltd.","Everbright Sweater LTD.","TRENT EXTRA","TRENT  SHOES  LIMITED","VENTURE BD","EXPERIENCE CLOTHING","J.L.U INTERNATIONAL","Ehsan Garments","MIDLAND APPAREL","NATURAL INDIGO LTD"],"mr-rajon":["PROSTAR APPARELS LTD.","SEACOTEX FABRICS LTD","RICH COTTON APPARELS LIMITED","Harry Fashion Ltd."],"mr-rasel":["RIB LINE LIMITED.","VALMONT SWEATER LIMITED","ASPIRE GARMENTS LTD.","AYASHA & GALEYA FASHIONS LTD."],"mr-shohan":["ADIBA APPARELS.","JHK International","Coretex Apparels Ltd.","SEACOTEX FABRICS LTD","SIJI GARMENTS CO.LTD","DAY APPARELS LTD.","MAJUMDER GROUP","NY SENSE LTD","Dress Sailor Corporation","MEEK KNIT LIMITED","Harry Fashion Ltd.","NILIMA FASHION","LILY JEANS LIMITED","BOSLY BUYING"],"mr-tanvir":["PEAK APPARELS LTD","GLASSY INTERNATIONAL LTD","PIONEER DENIM LIMITED","GALPEX LIMITED","SKETCH BD APPARELS LTD","W. APPARELS LTD"],"rabbi-sheikh":["R.D.L","WESTERN GROUP","N.Q.S SOURCING LTD","EURO ARTE APPARELS LTD","SEVEN LINKS APPARELS LTD","Circular Fashion Industries Limited (RABBI)","FIAT FASHION LTD","DK GLOBAL FASHION WEAR LTD","ESSENTIAL CLOTHING LTD","Fargo Textile Imp.& Exp.co.ltd","Uniform Textile Ltd","DEBONAIR GROUP","SPACE SWEATER LIMITED.","FAR EAST KNITTING AND DYEING INDUSTRIES PLC.","QUAZI ABEDIN TEX LIMITED","Billion Gain International Holdings Limited"],"rajib-sarker-rana":["RASHED EXPORTS","ABIR FASHION","Zoom Sweaters Ltd","Feeha Fashion Ltd.","Europtex Fashion Limited","AURUM SWEATER LTD.","NEXUS SWEATER IND (PVT) LTD","Pole Star Fashion Design Ltd.","Lebaz Sweater Ind. Ltd.","ENVOY GROUP","BID AND BUY","POLE STAR KNIT COMPOSITE LTD."],"shafiul-azam-chowdhury":["CLEARTEX INDUSTRIES LTD","PROVATI APPARELS LTD","Uponti Apparels Ltd.","MA J&J LIMITED","RALEX IND. LTD.","SKR ATTIRE LIMITED","Shehan Specialized Textile Mills LTD","DRESS KING","INNOVA ASSOCIATES","RDM APPARELS LTD.","KYM SOURCE","RUMA IMPORT & EXPORT LTD.","CI CORPORATION","JP SWEATER LTD.","KEY GARMENTS","SMART JEANS LTD","KAY GARMENTS LTD."],"shahabuddin-mina-sabu":["Eurotex Knitwear Ltd","GIANT STAR FASHION LTD","COLD ASIA SWEATER LTD.","AZIM AND SONS (PVT) LTD","ZARA STYLE LTD."],"shakhawat-hossain-faruk":["MOTEX FASHION","United Apparel Composite Ltd.","FASHION OUTFIT","RAFA INTERNATIONAL CO.","S.M. KNIT WEARS LTD.","MAXIME EXPO APPARELS LTD","STANDARD FASHION","MASTERCHAM LTD","SABAH DESIGNERS","HAMID TEX FASHION LTD","UNISON APPAREL SOURCING BD","GDS INTERNATIONAL Ltd.","KNIT PLUS LIMITED (S)","SHINEST APPARELS LTD","RUPKOTHA APPARELS LTD","K.A.S Knitwear Ltd.","POSMI SWEATERS LTD","UNITED KNITWEAR LTD.","Friends Knitwear & Accessories LTD","AXIS KNIT WEAR LTD.","RATUL KNITWEAR LTD"],"sk-abir-kamal":["DIP KNITWEAR (PVT) LTD","FIBER DRESSER  LTD.","AFRAH DRESSES LIMITED","Armana group","DBL GROUP","SML Global Sourcing Limited","BENGAL HURRICANE GROUP","TEX STITCH CONCEPT LIMITED","BD KNIT DESIGN LTD","AMIGO BANGLADESH LTD.","DOWAS-LAND GROUP","FIBER TEX LIMITED","APPAREL PARK LTD.","IDAS FASHION LTD","FAR EAST KNITTING AND DYEING INDUSTRIES PLC.","BRANDTEX GROUP","NEW ASIA FASHION LTD","KNITTEX INDUSTRIES LIMITED","PADMA TEXTILE LIMITED","R-I I I Global Sourcing","AMTRANET GROUP","RIFA TRIMS INTERNATIONAL","KANIZ GARMENTS LIMITED","HK GLOBAL KNITWEAR LTD","INTERLOOP BD LTD.","MULTIFABS LTD","AFRAH DRESS","BLUE PLANET KNITWEAR LTD","WINTER DRESS LTD","TRIGON INDUSTRIES LTD","SOURCE DIRECT","RAYONTEX LTD.","ESQUIRE KNIT COMPOSITE LTD","WINNER JEANS WEAR","Impress Newtex Composite Textiles Limited","PRASINE INTERNATIONAL LTD","JERAT SHIRT LTD."],"swapon-kumar":["Oxmo Tex BD.","SHIPRA FASHION LTD.","SRP SWEATER LTD","Sparkle Knit Composite Ltd.","MICROTEX DESIGN","MULTITECH APPARELS","AJ Group","FASHION TEX","SADAT APPARELS LTD","TEXLAND BD","MACETON LIMITED","IN FASHION LTD","P.M. KNITTEX (PVT.)LTD.","GREEN FIBRE COMPOSITE LTD.","GDS INTERNATIONAL Ltd.","KNIT PLUS LIMITED","Tex Ebo International","TEX BEAT SOURCING","SHRABONY KNITWEAR LIMITED","N.A.Z Group"],"tawhidul-islam":["SMILE APPARELS LTD","TUSUKA GROUP","SNQS GLOBAL TEXTILES FZE","VALMONT SWEATER LIMITED","CENTEX SPA LTD","ECOMART SOURCING LTD","EURO-ASIA APPARELS LTD.","FASHION GROUP","FAME APPARELS LTD.","MARK SWEATER LTD.","AA & S INTERNATIONAL LTD","TAA APPARELS LTD","MAYMUNA APPERAL SOURCING","Southend Sweater Co. Ltd","Modele De Capital Ltd"],"washim-hossen":["Patriot Eco Apparels"]};
+
+function getPartiesForRep(repId){
+  // state.parties is the live, admin-editable allocation list (loaded/merged from the shared
+  // backend in loadParties()). PARTY_DB is only the original seed, used as a fallback before
+  // that load completes or for a rep the admin hasn't touched yet.
+  return state.parties[repId] || PARTY_DB[repId] || [];
+}
+
+/* SHA-256 hashing for rep PINs and admin passwords — nothing is ever stored or sent in
+   plain text; only the hex digest is persisted to the shared backend.
+   crypto.subtle only exists in a "secure context" (https:// or localhost) — opening this
+   file directly (file://) or over plain http:// will not have it. We throw a clear,
+   catchable error here instead of letting that come out as a silent, unexplained crash. */
+async function sha256Hex(text){
+  if(!window.crypto || !window.crypto.subtle){
+    throw new Error('SECURE_CONTEXT_REQUIRED');
+  }
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+// Turns the SECURE_CONTEXT_REQUIRED signal (or any other unexpected error) from the PIN/
+// password flows into a message that actually tells the person what to do next, instead
+// of the screen just doing nothing when something goes wrong.
+function friendlyAuthError(e){
+  if(e && e.message === 'SECURE_CONTEXT_REQUIRED'){
+    return 'This needs the site\'s real https:// address to work — it can\'t run from a local file. Open the live Netlify link and try again.';
+  }
+  return 'Something went wrong saving that — please try again.';
+}
+
+const VISIT_REASONS = [
+  'Order Follow-up',
+  'New Order Booking',
+  'Sample Delivery / Approval',
+  'Payment Collection',
+  'Price Negotiation',
+  'Quality Complaint / Issue',
+  'Stock / Inventory Check',
+  'New Party Development',
+  'Courtesy / Relationship Visit',
+  'Other'
+];
+
+function todayStr(){
+  const d = new Date();
+  const p = n => String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+}
+function timeStr(ts){
+  const d = ts ? new Date(ts) : new Date();
+  const p = n => String(n).padStart(2,'0');
+  return `${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function repIdFromName(name){
+  return name.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60) || ('rep-' + Date.now());
+}
+function recordKey(date, repId){ return `record:${date}:${repId}`; }
+function planKey(date, repId){ return `plan:${date}:${repId}`; }
+function dateOffsetStr(n){
+  const d = new Date();
+  d.setDate(d.getDate()+n);
+  const p = x => String(x).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+}
+function enumerateDates(from, to){
+  const out = [];
+  let d = new Date(from+'T00:00:00');
+  const end = new Date(to+'T00:00:00');
+  if(isNaN(d) || isNaN(end) || d > end) return out;
+  const p = x => String(x).padStart(2,'0');
+  while(d <= end){
+    out.push(`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`);
+    d.setDate(d.getDate()+1);
+    if(out.length > 366) break; // sanity cap
+  }
+  return out;
+}
+function csvEscape(v){
+  const s = (v===null||v===undefined) ? '' : String(v);
+  if(/[",\n]/.test(s)) return `"${s.replace(/"/g,'""')}"`;
+  return s;
+}
+
+/* ===================== TOAST ===================== */
+let toastTimer = null;
+function toast(msg, isErr){
+  let el = document.getElementById('toastEl');
+  if(el) el.remove();
+  el = document.createElement('div');
+  el.id = 'toastEl';
+  el.className = 'toast' + (isErr ? ' err' : '');
+  el.textContent = msg;
+  document.body.appendChild(el);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>el.remove(), 2800);
+}
+
+/* ===================== GEOLOCATION ===================== */
+function getLocation(){
+  return new Promise((resolve)=>{
+    if(!navigator.geolocation){ resolve(null); return; }
+    navigator.geolocation.getCurrentPosition(
+      pos => resolve({lat:+pos.coords.latitude.toFixed(6), lng:+pos.coords.longitude.toFixed(6)}),
+      () => resolve(null),
+      {enableHighAccuracy:true, timeout:9000, maximumAge:0}
+    );
+  });
+}
+
+/* ===================== STORAGE HELPERS =====================
+   Two backends:
+   - Inside a Claude.ai artifact preview, window.storage exists and is used.
+   - On a real deployed site (Netlify), window.storage does NOT exist, so we
+     talk to the /api/kv Netlify Function (backed by Netlify Blobs) instead.
+   This makes Save/Clock In/Log Visit work identically in both places. */
+const HAS_CLAUDE_STORAGE = (typeof window !== 'undefined' && window.storage && typeof window.storage.get === 'function');
+
+/* Records the most recent list/get failure so the admin dashboard can show a
+   real error instead of silently rendering "no data" when a sync call fails.
+   Only ever SET on failure — cleared explicitly at the start of a batch of
+   calls, never auto-cleared on success mid-batch (so one bad call in a loop
+   of many isn't hidden by later successful ones). */
+let lastStorageError = null;
+
+async function storageGet(key, shared){
+  try{
+    if(HAS_CLAUDE_STORAGE){
+      const r = await window.storage.get(key, !!shared);
+      return r ? r.value : null;
+    }
+    const res = await fetch(`/api/kv?key=${encodeURIComponent(key)}`, { cache: 'no-store' });
+    if(!res.ok){
+      let detail = '';
+      try{ detail = (await res.json()).error || ''; }catch(e){}
+      lastStorageError = { op:'get', key, status: res.status, message: detail || `HTTP ${res.status}` };
+      return null;
+    }
+    const data = await res.json();
+    return data.value === undefined ? null : data.value;
+  }catch(e){
+    lastStorageError = { op:'get', key, status: 0, message: String((e && e.message) || e) };
+    return null;
+  }
+}
+async function storageSet(key, value, shared){
+  try{
+    if(HAS_CLAUDE_STORAGE){
+      await window.storage.set(key, value, !!shared);
+      return true;
+    }
+    const res = await fetch('/api/kv', {
+      method:'POST',
+      cache: 'no-store',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({key, value})
+    });
+    if(!res.ok) throw new Error('save failed');
+    return true;
+  }catch(e){ toast('Sync error — check connection', true); return false; }
+}
+async function storageDelete(key, shared){
+  try{
+    if(HAS_CLAUDE_STORAGE){
+      await window.storage.delete(key, !!shared);
+      return true;
+    }
+    await fetch(`/api/kv?key=${encodeURIComponent(key)}`, { method:'DELETE', cache: 'no-store' });
+    return true;
+  }catch(e){ return false; }
+}
+async function storageListKeys(prefix, shared){
+  try{
+    if(HAS_CLAUDE_STORAGE){
+      const r = await window.storage.list(prefix, !!shared);
+      return r ? r.keys : [];
+    }
+    const res = await fetch(`/api/kv-list?prefix=${encodeURIComponent(prefix||'')}`, { cache: 'no-store' });
+    if(!res.ok){
+      let detail = '';
+      try{ detail = (await res.json()).error || ''; }catch(e){}
+      lastStorageError = { op:'list', prefix, status: res.status, message: detail || `HTTP ${res.status}` };
+      return [];
+    }
+    const data = await res.json();
+    return data.keys || [];
+  }catch(e){
+    lastStorageError = { op:'list', prefix, status: 0, message: String((e && e.message) || e) };
+    return [];
+  }
+}
+
+/* One-tap diagnostic: hits both Netlify Functions directly and reports
+   exactly what came back, so a sync problem can be pinned down (redirect
+   missing vs function 500 vs CORS vs genuinely-empty) without opening
+   devtools on a phone. */
+async function adminTestSync(){
+  const lines = [];
+  try{
+    const r = await fetch('/api/kv?key=reps', { cache: 'no-store' });
+    lines.push(`kv: HTTP ${r.status}` + (r.ok ? '' : ' ✗'));
+  }catch(e){ lines.push(`kv: FAILED (${(e&&e.message)||e})`); }
+  try{
+    const r = await fetch('/api/kv-list?prefix=', { cache: 'no-store' });
+    let body = '';
+    try{ body = JSON.stringify(await r.json()); }catch(e){}
+    lines.push(`kv-list: HTTP ${r.status}` + (r.ok ? ` — ${body.slice(0,120)}` : ` ✗ ${body.slice(0,150)}`));
+  }catch(e){ lines.push(`kv-list: FAILED (${(e&&e.message)||e})`); }
+  alert(lines.join('\n'));
+}
+
+/* Device identity (which rep this phone belongs to) is genuinely local —
+   it should never sync between phones — so it's kept out of the shared
+   backend entirely: localStorage on a real deployment, window.storage's
+   personal scope inside the Claude preview. */
+async function getDeviceIdentity(){
+  if(HAS_CLAUDE_STORAGE){
+    const raw = await storageGet('device-identity', false);
+    return raw ? JSON.parse(raw) : null;
+  }
+  try{
+    const raw = localStorage.getItem('fp-device-identity');
+    return raw ? JSON.parse(raw) : null;
+  }catch(e){ return null; }
+}
+async function setDeviceIdentity(id, name){
+  if(HAS_CLAUDE_STORAGE){
+    await storageSet('device-identity', JSON.stringify({repId:id, repName:name}), false);
+    return;
+  }
+  try{ localStorage.setItem('fp-device-identity', JSON.stringify({repId:id, repName:name})); }catch(e){}
+}
+async function clearDeviceIdentity(){
+  if(HAS_CLAUDE_STORAGE){
+    try{ await window.storage.delete('device-identity', false); }catch(e){}
+    return;
+  }
+  try{ localStorage.removeItem('fp-device-identity'); }catch(e){}
+}
+
+async function loadReps(){
+  const raw = await storageGet('reps', true);
+  const stored = raw ? JSON.parse(raw) : [];
+  const map = {};
+  DEFAULT_REPS.forEach(r=>{ map[r.id] = {id:r.id, name:r.name}; });
+  stored.forEach(r=>{ map[r.id] = r; }); // a device that self-registered wins over the seed
+  state.reps = Object.values(map).sort((a,b)=>a.name.localeCompare(b.name));
+}
+async function saveReps(){
+  return await storageSet('reps', JSON.stringify(state.reps), true);
+}
+
+/* ===================== PARTY ALLOCATION STORE =====================
+   The seed PARTY_DB above stays as the original defaults; anything the admin
+   changes via Manage → Parties is persisted here and takes over entirely for
+   that rep (so removals stick, not just additions). */
+async function loadParties(){
+  const raw = await storageGet('parties', true);
+  const overrides = raw ? JSON.parse(raw) : {};
+  const merged = {};
+  Object.keys(PARTY_DB).forEach(id=>{ merged[id] = PARTY_DB[id].slice(); });
+  Object.keys(overrides).forEach(id=>{ merged[id] = overrides[id]; });
+  state.parties = merged;
+}
+async function saveParties(){
+  return await storageSet('parties', JSON.stringify(state.parties), true);
+}
+
+/* ===================== PENDING PARTY REQUESTS =====================
+   A rep asking for a party that isn't on their allocated list yet — sits here
+   until an admin approves (allocates it) or rejects it. */
+async function loadPartyRequests(){
+  const raw = await storageGet('party-requests', true);
+  state.partyRequests = raw ? JSON.parse(raw) : [];
+}
+async function savePartyRequests(){
+  return await storageSet('party-requests', JSON.stringify(state.partyRequests), true);
+}
+
+/* ===================== ADMIN ACCOUNTS =====================
+   Capped at 2 real people. Passwords are never stored in plain text — only a
+   SHA-256 hash. See BOOTSTRAP_ADMIN above for the one-time fallback login. */
+async function loadAdmins(){
+  const raw = await storageGet('admins', true);
+  state.admins = raw ? JSON.parse(raw) : [];
+}
+async function saveAdmins(){
+  return await storageSet('admins', JSON.stringify(state.admins), true);
+}
+async function verifyAdminLogin(username, password){
+  if(!state.admins.length){
+    return username === BOOTSTRAP_ADMIN.username && password === BOOTSTRAP_ADMIN.password;
+  }
+  const hash = await sha256Hex(password);
+  return state.admins.some(a=>a.username===username && a.passwordHash===hash);
+}
+async function ensureRepRegistered(id, name){
+  if(!state.reps.find(r=>r.id===id)){
+    state.reps.push({id, name});
+    await saveReps();
+  }
+}
+
+function normalizeRecord(rec){
+  if(!rec) return rec;
+  if(!rec.visits) rec.visits = [];
+  if(!rec.pings) rec.pings = [];
+  if(!rec.clockLog) rec.clockLog = [];
+  return rec;
+}
+
+async function loadTodayRecord(){
+  const raw = await storageGet(recordKey(state.today, state.myRepId), true);
+  if(raw){
+    state.todayRecord = normalizeRecord(JSON.parse(raw));
+  } else {
+    state.todayRecord = {
+      repId: state.myRepId, repName: state.myRepName, date: state.today,
+      clockIn: null, clockOut: null, visits: [], pings: [], clockLog: []
+    };
+  }
+}
+async function saveTodayRecord(){
+  return storageSet(recordKey(state.today, state.myRepId), JSON.stringify(state.todayRecord), true);
+}
+
+async function loadTodayPlan(){
+  const raw = await storageGet(planKey(state.today, state.myRepId), true);
+  state.todayPlan = raw ? JSON.parse(raw) : null;
+}
+
+/* ===================== INIT ===================== */
+async function init(){
+  const identity = await getDeviceIdentity();
+  await loadReps();
+  await loadParties();
+  if(identity){
+    const id = identity;
+    state.myRepId = id.repId; state.myRepName = id.repName;
+    await loadTodayRecord();
+    await loadTodayPlan();
+    state.screen = 'rep';
+    if(state.todayRecord.clockIn && !state.todayRecord.clockOut) startPinging();
+  } else {
+    state.screen = 'rolePick';
+  }
+  render();
+}
+
+/* ===================== REP ACTIONS ===================== */
+function chooseRepName(){
+  const val = document.getElementById('repNameInput').value.trim();
+  if(!val){ toast('Enter your name', true); return; }
+  const id = repIdFromName(val);
+  const existing = state.reps.find(r=>r.id===id);
+  state.pendingRep = { id, name: existing ? existing.name : val };
+  // Anyone already on file with a PIN must prove it's them before the device gets linked —
+  // this is what stops one phone from being able to claim another rep's identity/history.
+  state.screen = (existing && existing.pinHash) ? 'repPinLogin' : 'repPinSetup';
+  render();
+}
+
+function pickExistingRep(id, name){
+  document.getElementById('repNameInput').value = name;
+}
+
+async function repPinLogin(){
+  const pin = document.getElementById('repPinInput').value.trim();
+  if(!pin){ toast('Enter your PIN', true); return; }
+  try{
+    const rep = state.reps.find(r=>r.id===state.pendingRep.id);
+    const hash = await sha256Hex(pin);
+    if(!rep || rep.pinHash !== hash){ toast('Incorrect PIN', true); return; }
+    state.myRepId = rep.id; state.myRepName = rep.name;
+    await setDeviceIdentity(rep.id, rep.name);
+    await loadTodayRecord();
+    await loadTodayPlan();
+    state.pendingRep = null;
+    state.screen = 'rep';
+    render();
+  }catch(e){ toast(friendlyAuthError(e), true); }
+}
+
+async function repPinSetup(){
+  const p1 = document.getElementById('newPinInput').value.trim();
+  const p2 = document.getElementById('newPinInput2').value.trim();
+  if(!/^\d{4,6}$/.test(p1)){ toast('PIN must be 4–6 digits', true); return; }
+  if(p1 !== p2){ toast('PINs do not match', true); return; }
+  await ensureRepRegistered(state.pendingRep.id, state.pendingRep.name);
+  let rep = state.reps.find(r=>r.id===state.pendingRep.id);
+  if(!rep){ rep = {id: state.pendingRep.id, name: state.pendingRep.name}; state.reps.push(rep); }
+  rep.pinHash = await sha256Hex(p1);
+  const ok = await saveReps();
+  if(!ok) return;
+  state.myRepId = rep.id; state.myRepName = rep.name;
+  await setDeviceIdentity(rep.id, rep.name);
+  await loadTodayRecord();
+  await loadTodayPlan();
+  state.pendingRep = null;
+  state.screen = 'rep';
+  render();
+}
+
+function goChangePin(){ state.screen = 'repChangePin'; render(); }
+
+async function changeMyPin(){
+  const cur = document.getElementById('curPinInput').value.trim();
+  const p1 = document.getElementById('newPinInput').value.trim();
+  const p2 = document.getElementById('newPinInput2').value.trim();
+  const rep = state.reps.find(r=>r.id===state.myRepId);
+  if(!rep){ toast('Rep record not found', true); return; }
+  const curHash = await sha256Hex(cur);
+  if(rep.pinHash && rep.pinHash !== curHash){ toast('Current PIN is incorrect', true); return; }
+  if(!/^\d{4,6}$/.test(p1)){ toast('New PIN must be 4–6 digits', true); return; }
+  if(p1 !== p2){ toast('PINs do not match', true); return; }
+  rep.pinHash = await sha256Hex(p1);
+  const ok = await saveReps();
+  if(ok){ toast('PIN updated'); state.screen = 'rep'; render(); }
+}
+
+async function switchDevice(){
+  // Tracking must only ever stop via an explicit Clock Out — never by logging
+  // out of the app/device. Otherwise the day's record gets stuck "On Duty"
+  // forever with no way to close it out.
+  if(state.todayRecord && state.todayRecord.clockIn && !state.todayRecord.clockOut){
+    toast('You are on duty — clock out first, then switch user', true);
+    return;
+  }
+  await clearDeviceIdentity();
+  state.myRepId = null; state.myRepName = null; state.todayRecord = null;
+  stopPinging();
+  await loadReps();
+  state.screen = 'rolePick';
+  render();
+}
+
+async function clockIn(){
+  toast('Getting location…');
+  const loc = await getLocation();
+  const entry = {time: Date.now(), lat: loc?.lat ?? null, lng: loc?.lng ?? null};
+  state.todayRecord.clockIn = entry;
+  if(!state.todayRecord.clockLog) state.todayRecord.clockLog = [];
+  state.todayRecord.clockLog.push({type:'in', time: entry.time, lat: entry.lat, lng: entry.lng});
+  // Drop an immediate ping so the admin map has a point the instant a rep goes on duty,
+  // instead of waiting for the first 5-minute interval tick.
+  if(!state.todayRecord.pings) state.todayRecord.pings = [];
+  state.todayRecord.pings.push({time: entry.time, lat: entry.lat, lng: entry.lng});
+  const ok = await saveTodayRecord();
+  if(ok){ toast('Clocked in — on duty'); startPinging(); }
+  render();
+}
+
+async function clockOut(){
+  if(!confirm('Clock out and end your shift for today?')) return;
+  toast('Getting location…');
+  const loc = await getLocation();
+  const entry = {time: Date.now(), lat: loc?.lat ?? null, lng: loc?.lng ?? null};
+  state.todayRecord.clockOut = entry;
+  if(!state.todayRecord.clockLog) state.todayRecord.clockLog = [];
+  state.todayRecord.clockLog.push({type:'out', time: entry.time, lat: entry.lat, lng: entry.lng});
+  const ok = await saveTodayRecord();
+  stopPinging();
+  if(ok) toast('Clocked out — shift ended');
+  render();
+}
+
+function openCheckin(planItemId){
+  if(!state.todayRecord.clockIn || state.todayRecord.clockOut){
+    toast('Clock in first', true); return;
+  }
+  state.pendingPlanItemId = planItemId || null;
+  state.modal = 'checkin';
+  render();
+}
+function closeModal(){ state.modal = null; state.pendingPlanItemId = null; render(); }
+
+function openPartyRequest(){
+  state.modal = 'partyRequest';
+  render();
+}
+
+async function submitPartyRequest(){
+  const name = document.getElementById('reqPartyInput').value.trim();
+  const note = document.getElementById('reqNoteInput').value.trim();
+  if(!name){ toast('Enter the party / client name', true); return; }
+  state.partyRequests.push({
+    id: 'req' + Date.now(), repId: state.myRepId, repName: state.myRepName,
+    party: name, note, time: Date.now()
+  });
+  const ok = await savePartyRequests();
+  state.modal = null;
+  if(ok) toast('Sent to admin — you can check in once it\'s allocated');
+  render();
+}
+
+async function submitCheckin(){
+  const sel = document.getElementById('clientNameSelect');
+  const client = sel ? sel.value : '';
+  if(!client || client === '__request__'){ toast('Select a party from your allocated list', true); return; }
+  const reasonSel = document.getElementById('visitReasonSelect').value;
+  const detail = document.getElementById('visitNotesInput').value.trim();
+  if(!reasonSel){ toast('Select a reason for the visit', true); return; }
+  if(reasonSel === 'Other' && !detail){ toast('Describe the reason for visit', true); return; }
+  const notes = reasonSel === 'Other' ? detail : (detail ? `${reasonSel} — ${detail}` : reasonSel);
+  toast('Getting location…');
+  const loc = await getLocation();
+  const planItemId = state.pendingPlanItemId || null;
+  state.todayRecord.visits.push({
+    time: Date.now(), client, notes, lat: loc?.lat ?? null, lng: loc?.lng ?? null, planItemId
+  });
+  const ok = await saveTodayRecord();
+  if(planItemId && state.todayPlan){
+    const item = state.todayPlan.items.find(i=>i.id===planItemId);
+    if(item){ item.done = true; item.doneAt = Date.now(); item.lat = loc?.lat ?? null; item.lng = loc?.lng ?? null; }
+    await storageSet(planKey(state.todayPlan.date, state.todayPlan.repId), JSON.stringify(state.todayPlan), true);
+  }
+  state.modal = null;
+  state.pendingPlanItemId = null;
+  if(ok) toast('Visit logged: ' + client);
+  render();
+}
+
+let pingInFlight = false;
+async function pingOnce(){
+  if(pingInFlight) return;
+  if(!state.todayRecord || !state.todayRecord.clockIn || state.todayRecord.clockOut) return;
+  pingInFlight = true;
+  try{
+    const loc = await getLocation();
+    if(loc){
+      if(!state.todayRecord.pings) state.todayRecord.pings = [];
+      state.todayRecord.pings.push({time: Date.now(), lat: loc.lat, lng: loc.lng});
+      await saveTodayRecord();
+    }
+  } finally { pingInFlight = false; }
+}
+function startPinging(){
+  stopPinging();
+  pingOnce(); // catch up right away instead of waiting for the first interval tick
+  state.pingTimer = setInterval(pingOnce, 10*60*1000);
+}
+function stopPinging(){
+  if(state.pingTimer){ clearInterval(state.pingTimer); state.pingTimer = null; }
+}
+
+/* Mobile browsers suspend setInterval timers when the app is backgrounded or
+   the screen locks — that's what was making tracking silently go quiet
+   without a clock-out. Whenever the app becomes visible/foregrounded again,
+   immediately fire a catch-up ping and make sure the interval is running. */
+document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState === 'visible' && state.todayRecord && state.todayRecord.clockIn && !state.todayRecord.clockOut){
+    if(!state.pingTimer) startPinging(); else pingOnce();
+  }
+});
+window.addEventListener('pageshow', ()=>{
+  if(state.todayRecord && state.todayRecord.clockIn && !state.todayRecord.clockOut && !state.pingTimer){
+    startPinging();
+  }
+});
+
+/* ===================== ADMIN ACTIONS ===================== */
+async function goAdminLogin(){
+  await loadAdmins();
+  state.screen = 'adminLogin';
+  render();
+}
+
+async function adminLogin(){
+  const u = document.getElementById('adminUserInput').value.trim();
+  const p = document.getElementById('adminPinInput').value;
+  if(!u || !p){ toast('Enter username and password', true); return; }
+  await loadAdmins();
+  const ok = await verifyAdminLogin(u, p);
+  if(ok){
+    state.currentAdminUsername = u;
+    state.screen = 'admin';
+    await loadReps();
+    await loadParties();
+    await loadPartyRequests();
+    loadAdminData();
+    startAdminPolling();
+  } else {
+    toast('Incorrect username or password', true);
+  }
+  render();
+}
+
+async function loadAdminData(silent){
+  if(!silent){ state.admin.loading = true; render(); }
+  lastStorageError = null;
+  const prefix = `record:${state.admin.date}:`;
+  const keys = await storageListKeys(prefix, true);
+  const records = [];
+  for(const k of keys){
+    const raw = await storageGet(k, true);
+    if(raw) records.push(normalizeRecord(JSON.parse(raw)));
+  }
+
+  const planPrefix = `plan:${state.admin.date}:`;
+  const planKeys = await storageListKeys(planPrefix, true);
+  const plans = {};
+  for(const k of planKeys){
+    const raw = await storageGet(k, true);
+    if(raw){ const p = JSON.parse(raw); plans[p.repId] = p; }
+  }
+
+  // Make sure reps who were assigned a plan but never clocked in still show up (so no-shows are visible)
+  Object.values(plans).forEach(p=>{
+    if(!records.find(r=>r.repId===p.repId)){
+      records.push({repId:p.repId, repName:p.repName, date:state.admin.date, clockIn:null, clockOut:null, visits:[], pings:[], clockLog:[]});
+    }
+  });
+
+  records.sort((a,b)=> a.repName.localeCompare(b.repName));
+  state.admin.records = records;
+  state.admin.plans = plans;
+  state.admin.loading = false;
+  state.admin.syncError = lastStorageError; // null if every call this round succeeded
+  if(!lastStorageError) state.admin.lastSync = Date.now();
+  render();
+  if(state.admin.tab === 'map') setTimeout(renderAdminMap, 50);
+}
+
+/* ===================== ADMIN LIVE REFRESH ===================== */
+// Netlify's Free plan bills every function call against a monthly credit
+// budget, so polling is kept as light as possible: 60s instead of 20s, and
+// fully paused whenever the admin tab is backgrounded (no one's watching it).
+function startAdminPolling(){
+  stopAdminPolling();
+  state.adminPollTimer = setInterval(()=>{
+    if(state.screen !== 'admin') return; // paused while on Assign Plan or logged out
+    if(document.visibilityState !== 'visible') return; // paused while tab is backgrounded
+    loadAdminData(true);
+    if(state.admin.tab === 'log') loadVisitLog(true);
+  }, 60000); // every 60s
+}
+function stopAdminPolling(){
+  if(state.adminPollTimer){ clearInterval(state.adminPollTimer); state.adminPollTimer = null; }
+}
+document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState === 'visible' && state.screen === 'admin' && state.adminPollTimer){
+    // catch up immediately instead of waiting up to 60s after tabbing back in
+    loadAdminData(true);
+    if(state.admin.tab === 'log') loadVisitLog(true);
+  }
+});
+function manualRefreshAdmin(){
+  loadAdminData();
+  if(state.admin.tab === 'log') loadVisitLog();
+  toast('Refreshed');
+}
+
+/* ===================== VISIT LOG (date range + executive export) ===================== */
+async function loadVisitLog(silent){
+  const log = state.admin.log;
+  const from = document.getElementById('logFromInput') ? document.getElementById('logFromInput').value : log.from;
+  const to = document.getElementById('logToInput') ? document.getElementById('logToInput').value : log.to;
+  const repId = document.getElementById('logRepSelect') ? document.getElementById('logRepSelect').value : log.repId;
+  log.from = from || log.from;
+  log.to = to || log.to;
+  log.repId = repId || '';
+
+  if(log.from > log.to){ toast('"From" date is after "To" date', true); return; }
+
+  log.loaded = true;
+  if(!silent){ log.loading = true; render(); }
+  lastStorageError = null;
+
+  const dates = enumerateDates(log.from, log.to);
+  const rows = [];
+  for(const d of dates){
+    const prefix = log.repId ? `record:${d}:${log.repId}` : `record:${d}:`;
+    const keys = log.repId ? [prefix] : await storageListKeys(prefix, true);
+    for(const k of keys){
+      const raw = await storageGet(k, true);
+      if(!raw) continue;
+      const rec = JSON.parse(raw);
+      (rec.visits||[]).forEach(v=>{
+        rows.push({
+          date: d,
+          repName: rec.repName,
+          repId: rec.repId,
+          client: v.client,
+          reason: v.notes || '',
+          time: timeStr(v.time),
+          type: v.planItemId ? 'Planned' : 'Extra',
+          lat: v.lat, lng: v.lng
+        });
+      });
+    }
+  }
+  rows.sort((a,b)=> (b.date+b.time).localeCompare(a.date+a.time));
+  log.rows = rows;
+  log.loading = false;
+  log.syncError = lastStorageError;
+  render();
+}
+
+function exportVisitLogCSV(){
+  const log = state.admin.log;
+  if(!log.rows.length){ toast('Nothing to export — load the visit log first', true); return; }
+  const header = ['Date','Executive','Party / Client','Reason','Time','Type','Latitude','Longitude'];
+  const lines = [header.map(csvEscape).join(',')];
+  log.rows.forEach(r=>{
+    lines.push([r.date, r.repName, r.client, r.reason, r.time, r.type, r.lat ?? '', r.lng ?? ''].map(csvEscape).join(','));
+  });
+  const csv = lines.join('\r\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const who = log.repId ? (state.reps.find(r=>r.id===log.repId)||{}).name || log.repId : 'all-executives';
+  a.href = url;
+  a.download = `visit-log_${log.from}_to_${log.to}_${who}.csv`.replace(/\s+/g,'-');
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(()=>URL.revokeObjectURL(url), 2000);
+  toast(`Exported ${log.rows.length} visit${log.rows.length!==1?'s':''}`);
+}
+
+function goAdminPlan(){
+  state.adminPlanDraft = {repId:'', repName:'', date: state.admin.date, items:[{client:''}]};
+  state.screen = 'adminPlan';
+  render();
+}
+function updatePlanRow(i, val){ state.adminPlanDraft.items[i].client = val; }
+function addPlanRow(){ state.adminPlanDraft.items.push({client:''}); render(); }
+function removePlanRow(i){ state.adminPlanDraft.items.splice(i,1); render(); }
+
+function quickAddParty(idx){
+  const draft = state.adminPlanDraft;
+  const parties = getPartiesForRep(draft.repId);
+  const p = parties[idx];
+  if(!p) return;
+  if(draft.items.some(it=>it.client.trim()===p)) return;
+  if(draft.items.length===1 && !draft.items[0].client.trim()){
+    draft.items[0].client = p;
+  } else {
+    draft.items.push({client:p});
+  }
+  render();
+}
+
+function quickAddAllParties(){
+  const draft = state.adminPlanDraft;
+  const parties = getPartiesForRep(draft.repId);
+  if(!parties.length) return;
+  const existing = new Set(draft.items.map(it=>it.client.trim()).filter(Boolean));
+  const toAdd = parties.filter(p=>!existing.has(p));
+  if(!toAdd.length){ toast('All parties already added'); return; }
+  if(draft.items.length===1 && !draft.items[0].client.trim()){
+    draft.items = [];
+  }
+  toAdd.forEach(p=>draft.items.push({client:p}));
+  render();
+  toast(`Added ${toAdd.length} part${toAdd.length!==1?'ies':'y'} to plan`);
+}
+
+async function onPlanRepOrDateChange(){
+  const draft = state.adminPlanDraft;
+  draft.repId = document.getElementById('planRepSelect').value;
+  draft.repName = (state.reps.find(r=>r.id===draft.repId)||{}).name || '';
+  draft.date = document.getElementById('planDateInput').value;
+  if(!draft.repId){ render(); return; }
+  const raw = await storageGet(planKey(draft.date, draft.repId), true);
+  if(raw){
+    const existing = JSON.parse(raw);
+    draft.items = existing.items.length ? existing.items.map(it=>({client: it.client})) : [{client:''}];
+    toast('Loaded existing plan — edit and save to update');
+  } else {
+    draft.items = [{client:''}];
+  }
+  render();
+}
+
+async function savePlanDraft(){
+  const draft = state.adminPlanDraft;
+  if(!draft.repId){ toast('Select a rep', true); return; }
+  const items = draft.items
+    .map((it,idx)=>({id:`p${idx}-${Date.now()}`, client: it.client.trim(), done:false, doneAt:null, lat:null, lng:null}))
+    .filter(it=>it.client);
+  if(!items.length){ toast('Add at least one client', true); return; }
+
+  // Anything typed here that isn't already on this rep's allocated party list gets
+  // allocated now — assigning a visit to a rep implies that party is (or becomes) theirs.
+  const existingParties = new Set(getPartiesForRep(draft.repId));
+  const newParties = items.map(it=>it.client).filter(c=>!existingParties.has(c));
+  if(newParties.length){
+    if(!state.parties[draft.repId]) state.parties[draft.repId] = getPartiesForRep(draft.repId).slice();
+    newParties.forEach(p=>state.parties[draft.repId].push(p));
+    await saveParties();
+  }
+
+  const plan = {repId: draft.repId, repName: draft.repName, date: draft.date, items};
+  const ok = await storageSet(planKey(draft.date, draft.repId), JSON.stringify(plan), true);
+  if(ok){
+    toast('Plan saved for ' + draft.repName + (newParties.length ? ` · ${newParties.length} new part${newParties.length!==1?'ies':'y'} allocated` : ''));
+    state.screen = 'admin';
+    loadAdminData();
+  }
+}
+
+function adminChangeDate(val){
+  state.admin.date = val;
+  state.admin.expandedRepId = null;
+  loadAdminData();
+}
+function adminToggleExpand(repId){
+  state.admin.expandedRepId = state.admin.expandedRepId === repId ? null : repId;
+  render();
+}
+function adminSetTab(tab){
+  state.admin.tab = tab;
+  render();
+  if(tab === 'map') setTimeout(renderAdminMap, 50);
+  if(tab === 'log' && !state.admin.log.loaded) loadVisitLog();
+}
+function adminBack(){
+  stopAdminPolling();
+  state.currentAdminUsername = null;
+  state.screen = 'rolePick';
+  render();
+}
+
+/* ===================== ADMIN: MANAGE (Parties / Admins / Requests) ===================== */
+function goAdminManage(){
+  state.screen = 'adminManage';
+  render();
+}
+function adminManageSetTab(tab){
+  state.adminManageTab = tab;
+  render();
+}
+function adminManagePartyRepChange(){
+  state.adminManageRepId = document.getElementById('manageRepSelect').value;
+  render();
+}
+async function adminAddPartyToRep(){
+  const repId = state.adminManageRepId;
+  if(!repId){ toast('Select a rep first', true); return; }
+  const input = document.getElementById('newPartyInput');
+  const name = input.value.trim();
+  if(!name){ toast('Enter a party name', true); return; }
+  if(!state.parties[repId]) state.parties[repId] = getPartiesForRep(repId).slice();
+  if(state.parties[repId].includes(name)){ toast('Already allocated', true); return; }
+  state.parties[repId].push(name);
+  const ok = await saveParties();
+  if(ok){ input.value = ''; toast('Party allocated'); }
+  render();
+}
+async function adminRemovePartyFromRep(idx){
+  const repId = state.adminManageRepId;
+  if(!state.parties[repId]) state.parties[repId] = getPartiesForRep(repId).slice();
+  const removed = state.parties[repId].splice(idx, 1);
+  const ok = await saveParties();
+  if(ok) toast(`Removed ${removed[0]}`);
+  render();
+}
+async function adminResetRepPin(){
+  const repId = state.adminManageRepId;
+  const rep = state.reps.find(r=>r.id===repId);
+  if(!rep){ toast('Select a rep first', true); return; }
+  if(!confirm(`Reset PIN for ${rep.name}? They'll need to set a new PIN next time they open the app.`)) return;
+  delete rep.pinHash;
+  const ok = await saveReps();
+  if(ok) toast('PIN reset for ' + rep.name);
+  render();
+}
+
+async function adminChangeOwnPassword(bootstrap){
+  const user = document.getElementById('newAdminUser').value.trim();
+  const pass = document.getElementById('newAdminPass').value;
+  const pass2 = document.getElementById('newAdminPass2').value;
+  if(!user || !pass){ toast('Fill in all fields', true); return; }
+  if(pass.length < 6){ toast('Password must be at least 6 characters', true); return; }
+  if(pass !== pass2){ toast('Passwords do not match', true); return; }
+  if(!bootstrap){
+    const curEl = document.getElementById('curAdminPass');
+    const ok = await verifyAdminLogin(state.currentAdminUsername, curEl ? curEl.value : '');
+    if(!ok){ toast('Current password is incorrect', true); return; }
+  }
+  const hash = await sha256Hex(pass);
+  const idx = state.admins.findIndex(a=>a.username===user);
+  if(idx >= 0) state.admins[idx].passwordHash = hash;
+  else state.admins.push({username: user, passwordHash: hash});
+  const ok2 = await saveAdmins();
+  if(ok2){
+    state.currentAdminUsername = user;
+    toast(bootstrap ? 'Admin account created' : 'Password updated');
+    render();
+  }
+}
+async function adminAddSecondAdmin(){
+  if(state.admins.length >= 2){ toast('Maximum of 2 admins allowed', true); return; }
+  const user = document.getElementById('secondAdminUser').value.trim();
+  const pass = document.getElementById('secondAdminPass').value;
+  if(!user || !pass){ toast('Fill in all fields', true); return; }
+  if(pass.length < 6){ toast('Password must be at least 6 characters', true); return; }
+  if(state.admins.some(a=>a.username===user)){ toast('Username already exists', true); return; }
+  const hash = await sha256Hex(pass);
+  state.admins.push({username: user, passwordHash: hash});
+  const ok = await saveAdmins();
+  if(ok){ toast('Admin added'); render(); }
+}
+async function adminRemoveAdmin(username){
+  if(state.admins.length <= 1){ toast('Cannot remove the last admin', true); return; }
+  if(!confirm(`Remove admin "${username}"?`)) return;
+  const removingSelf = username === state.currentAdminUsername;
+  state.admins = state.admins.filter(a=>a.username !== username);
+  const ok = await saveAdmins();
+  if(ok) toast('Admin removed');
+  if(removingSelf){
+    stopAdminPolling();
+    state.currentAdminUsername = null;
+    state.screen = 'rolePick';
+  }
+  render();
+}
+async function adminApprovePartyRequest(id){
+  const req = state.partyRequests.find(r=>r.id===id);
+  if(!req) return;
+  if(!state.parties[req.repId]) state.parties[req.repId] = getPartiesForRep(req.repId).slice();
+  if(!state.parties[req.repId].includes(req.party)) state.parties[req.repId].push(req.party);
+  await saveParties();
+  state.partyRequests = state.partyRequests.filter(r=>r.id !== id);
+  await savePartyRequests();
+  toast('Allocated to ' + req.repName);
+  render();
+}
+async function adminRejectPartyRequest(id){
+  state.partyRequests = state.partyRequests.filter(r=>r.id !== id);
+  await savePartyRequests();
+  toast('Request rejected');
+  render();
+}
+
+function renderAdminManage(){
+  el(`
+    <div class="topbar">
+      <span class="switch-role" onclick="state.screen='admin'; render();">← Back</span>
+      <div class="brand">Fortune Zipper · Field Ops</div>
+      <h1>Manage</h1>
+      <div class="sub">Parties, admins &amp; requests</div>
+    </div>
+    <div class="content">
+      <div class="tabs">
+        <div class="tab ${state.adminManageTab==='parties'?'active':''}" onclick="adminManageSetTab('parties')">Parties</div>
+        <div class="tab ${state.adminManageTab==='admins'?'active':''}" onclick="adminManageSetTab('admins')">Admins</div>
+        <div class="tab ${state.adminManageTab==='requests'?'active':''}" onclick="adminManageSetTab('requests')">Requests${state.partyRequests.length?` (${state.partyRequests.length})`:''}</div>
+      </div>
+      ${state.adminManageTab==='parties' ? renderManageParties() : ''}
+      ${state.adminManageTab==='admins' ? renderManageAdmins() : ''}
+      ${state.adminManageTab==='requests' ? renderManageRequests() : ''}
+    </div>
+  `);
+}
+
+function renderManageParties(){
+  const repOptions = state.reps.map(r=>`<option value="${r.id}" ${state.adminManageRepId===r.id?'selected':''}>${escapeHtml(r.name)}</option>`).join('');
+  const parties = state.adminManageRepId ? getPartiesForRep(state.adminManageRepId) : [];
+  const list = parties.map((p,i)=>`
+    <div style="display:flex; gap:8px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line);">
+      <div style="flex:1; font-size:14px;">${escapeHtml(p)}</div>
+      <button class="link-btn" style="color:var(--danger); font-size:18px;" onclick="adminRemovePartyFromRep(${i})">✕</button>
+    </div>
+  `).join('');
+  return `
+    <div class="field">
+      <label class="field-label">Sales Rep</label>
+      <select id="manageRepSelect" onchange="adminManagePartyRepChange()">
+        <option value="">Select rep…</option>
+        ${repOptions}
+      </select>
+    </div>
+    ${state.adminManageRepId ? `
+      <div class="card" style="padding:14px;">
+        <label class="field-label">Allocated Parties (${parties.length})</label>
+        ${list || `<div class="empty" style="padding:10px 0;">No parties allocated yet</div>`}
+        <div style="display:flex; gap:8px; margin-top:12px;">
+          <input type="text" id="newPartyInput" placeholder="New party / client name" style="flex:1;">
+          <button class="btn btn-primary" style="width:auto; padding:0 18px;" onclick="adminAddPartyToRep()">Add</button>
+        </div>
+        <button class="btn btn-outline" style="margin-top:14px;" onclick="adminResetRepPin()">Reset PIN for this Rep</button>
+      </div>
+    ` : `<div class="empty">Select a rep to manage their parties</div>`}
+  `;
+}
+
+function renderManageAdmins(){
+  const bootstrap = !state.admins.length;
+  const list = state.admins.map(a=>`
+    <div style="display:flex; gap:8px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line);">
+      <div style="flex:1; font-size:14px; font-weight:700;">${escapeHtml(a.username)} ${a.username===state.currentAdminUsername?'<span class="badge on" style="margin-left:6px;">You</span>':''}</div>
+      ${state.admins.length>1 ? `<button class="link-btn" style="color:var(--danger); font-size:13px;" onclick="adminRemoveAdmin('${a.username.replace(/'/g,"\\'")}')">Remove</button>` : ''}
+    </div>
+  `).join('');
+  return `
+    <div class="card" style="padding:14px; margin-bottom:16px;">
+      <label class="field-label">Admin Accounts (${state.admins.length}/2)</label>
+      ${bootstrap ? `<div class="empty" style="padding:10px 0;">Still on the default admin / Sales@2025 login. Set your own account below.</div>` : (list || '')}
+    </div>
+    <div class="card" style="padding:14px; margin-bottom:16px;">
+      <label class="field-label">${bootstrap ? 'Set Up Your Admin Account' : 'Change My Password'}</label>
+      ${bootstrap ? '' : `<div class="field"><input type="password" id="curAdminPass" placeholder="Current password"></div>`}
+      <div class="field"><input type="text" id="newAdminUser" placeholder="Username" value="${bootstrap?'admin':escapeHtml(state.currentAdminUsername||'')}" ${bootstrap?'':'disabled'}></div>
+      <div class="field"><input type="password" id="newAdminPass" placeholder="New password (min 6 characters)"></div>
+      <div class="field"><input type="password" id="newAdminPass2" placeholder="Confirm new password"></div>
+      <button class="btn btn-primary" onclick="adminChangeOwnPassword(${bootstrap})">${bootstrap?'Create Account':'Update Password'}</button>
+    </div>
+    ${!bootstrap && state.admins.length<2 ? `
+      <div class="card" style="padding:14px;">
+        <label class="field-label">Add a Second Admin</label>
+        <div class="field"><input type="text" id="secondAdminUser" placeholder="Username"></div>
+        <div class="field"><input type="password" id="secondAdminPass" placeholder="Password (min 6 characters)"></div>
+        <button class="btn btn-outline" onclick="adminAddSecondAdmin()">Add Admin</button>
+      </div>
+    ` : ''}
+  `;
+}
+
+function renderManageRequests(){
+  if(!state.partyRequests.length) return `<div class="empty">No pending party requests</div>`;
+  return state.partyRequests.map(r=>`
+    <div class="card" style="padding:14px; margin-bottom:10px;">
+      <div style="font-weight:700; font-size:14px;">${escapeHtml(r.party)}</div>
+      <div style="font-size:12px; color:var(--muted); margin:2px 0 8px;">Requested by ${escapeHtml(r.repName)} · ${timeStr(r.time)}</div>
+      ${r.note ? `<div style="font-size:13px; margin-bottom:8px;">${escapeHtml(r.note)}</div>` : ''}
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-primary" style="flex:1;" onclick="adminApprovePartyRequest('${r.id}')">Approve &amp; Allocate</button>
+        <button class="btn btn-outline" style="flex:1;" onclick="adminRejectPartyRequest('${r.id}')">Reject</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderAdminMap(){
+  const el = document.getElementById('map');
+  if(!el) return;
+  if(state.admin.map){ state.admin.map.remove(); state.admin.map = null; }
+  const points = [];
+  const trails = []; // one polyline per on-duty rep, connecting their tracking pings in order
+  state.admin.records.forEach(rec=>{
+    rec.visits.forEach(v=>{ if(v.lat!=null) points.push({...v, repName:rec.repName, type:'visit'}); });
+    if(rec.clockIn && rec.clockIn.lat!=null) points.push({...rec.clockIn, repName:rec.repName, client:'Clock In', type:'clockin'});
+    if(rec.clockOut && rec.clockOut.lat!=null) points.push({...rec.clockOut, repName:rec.repName, client:'Clock Out', type:'clockout'});
+
+    const pings = (rec.pings || []).filter(p=>p.lat!=null);
+    if(pings.length){
+      const onDuty = rec.clockIn && !rec.clockOut;
+      const staleMins = onDuty ? Math.round((Date.now() - pings[pings.length-1].time) / 60000) : null;
+      pings.forEach((p,i)=>{
+        const isLast = i === pings.length-1;
+        points.push({
+          ...p, repName:rec.repName,
+          client: isLast ? (onDuty ? (staleMins>25 ? `Last seen ${staleMins}m ago` : 'Live location') : 'Last tracked point') : 'Tracking ping',
+          type: isLast ? (onDuty && staleMins<=25 ? 'live' : 'stale') : 'ping'
+        });
+      });
+      if(pings.length > 1){
+        trails.push({ repName: rec.repName, latlngs: pings.map(p=>[p.lat,p.lng]) });
+      }
+    }
+  });
+  const center = points.length ? [points[0].lat, points[0].lng] : [23.8103, 90.4125]; // Dhaka fallback
+  const map = L.map('map').setView(center, points.length ? 12 : 7);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors', maxZoom: 19
+  }).addTo(map);
+
+  trails.forEach(t=>{
+    L.polyline(t.latlngs, {color:'#2f6fed', weight:2, opacity:0.35, dashArray:'4,5'}).addTo(map);
+  });
+
+  points.forEach(p=>{
+    const style = {
+      clockin:  {color:'#1f9d63', radius:7},
+      clockout: {color:'#d84a3f', radius:7},
+      visit:    {color:'#ff6a4d', radius:6},
+      ping:     {color:'#9aa5b1', radius:4},
+      live:     {color:'#2f6fed', radius:9},
+      stale:    {color:'#e69f00', radius:8},
+    }[p.type] || {color:'#ff6a4d', radius:6};
+    const marker = L.circleMarker([p.lat,p.lng], {radius:style.radius, color:style.color, fillColor:style.color, fillOpacity:0.85, weight:2});
+    marker.bindPopup(`<b>${p.repName}</b><br>${p.client || ''}<br>${timeStr(p.time)}`);
+    marker.addTo(map);
+  });
+  state.admin.map = map;
+}
+
+/* ===================== RENDER ===================== */
+function el(html){ document.getElementById('app').innerHTML = html; }
+
+function render(){
+  if(state.screen === 'loading') return el(`<div class="content"><div class="empty">Loading…</div></div>`);
+  if(state.screen === 'rolePick') return renderRolePick();
+  if(state.screen === 'repSetup') return renderRepSetup();
+  if(state.screen === 'repPinLogin') return renderRepPinLogin();
+  if(state.screen === 'repPinSetup') return renderRepPinSetup();
+  if(state.screen === 'repChangePin') return renderRepChangePin();
+  if(state.screen === 'rep') return renderRep();
+  if(state.screen === 'adminLogin') return renderAdminLogin();
+  if(state.screen === 'admin') return renderAdmin();
+  if(state.screen === 'adminPlan') return renderAdminPlan();
+  if(state.screen === 'adminManage') return renderAdminManage();
+}
+
+function renderRolePick(){
+  el(`
+    <div class="topbar">
+      <div class="brand">Fortune Zipper · Field Ops</div>
+      <h1>FieldPunch</h1>
+      <div class="sub">Sales force attendance &amp; visit tracker</div>
+    </div>
+    <div class="content">
+      <div class="role-pick">
+        <div class="role-card" onclick="state.screen='repSetup'; render();">
+          <div class="rtitle">🧭 I'm a Sales Rep</div>
+          <div class="rsub">Clock in, log client visits, clock out</div>
+        </div>
+        <div class="role-card" onclick="goAdminLogin()">
+          <div class="rtitle">📋 Admin Dashboard</div>
+          <div class="rsub">View attendance, visits &amp; live locations</div>
+        </div>
+      </div>
+    </div>
+  `);
+}
+
+function renderRepSetup(){
+  const chips = state.reps.map(r=>`<span class="badge off" style="cursor:pointer;margin:3px 4px 0 0;" onclick="pickExistingRep('${r.id}','${r.name.replace(/'/g,"\\'")}')">${r.name}</span>`).join('');
+  el(`
+    <div class="topbar">
+      <span class="switch-role" onclick="state.screen='rolePick'; render();">← Back</span>
+      <div class="brand">Fortune Zipper · Field Ops</div>
+      <h1>Who are you?</h1>
+      <div class="sub">This links your phone to your attendance record</div>
+    </div>
+    <div class="content">
+      <div class="field">
+        <label class="field-label">Your Name</label>
+        <input type="text" id="repNameInput" placeholder="e.g. Rakib Hassan">
+      </div>
+      ${chips ? `<div style="margin-bottom:16px;">${chips}</div>` : ''}
+      <button class="btn btn-primary" onclick="chooseRepName()">Continue</button>
+    </div>
+  `);
+}
+
+function renderRepPinLogin(){
+  el(`
+    <div class="topbar">
+      <span class="switch-role" onclick="state.screen='repSetup'; render();">← Back</span>
+      <div class="brand">Fortune Zipper · Field Ops</div>
+      <h1>${escapeHtml(state.pendingRep.name)}</h1>
+      <div class="sub">Enter your PIN to continue</div>
+    </div>
+    <div class="content">
+      <div class="field">
+        <label class="field-label">PIN</label>
+        <input type="password" inputmode="numeric" id="repPinInput" placeholder="4–6 digit PIN" maxlength="6">
+      </div>
+      <button class="btn btn-primary" onclick="repPinLogin()">Unlock</button>
+      <div style="text-align:center; margin-top:14px; font-size:12px; color:var(--muted);">Forgot your PIN? Ask your admin to reset it.</div>
+    </div>
+  `);
+}
+
+function renderRepPinSetup(){
+  el(`
+    <div class="topbar">
+      <span class="switch-role" onclick="state.screen='repSetup'; render();">← Back</span>
+      <div class="brand">Fortune Zipper · Field Ops</div>
+      <h1>${escapeHtml(state.pendingRep.name)}</h1>
+      <div class="sub">Create a PIN to protect your account</div>
+    </div>
+    <div class="content">
+      <div class="field">
+        <label class="field-label">New PIN</label>
+        <input type="password" inputmode="numeric" id="newPinInput" placeholder="4–6 digits" maxlength="6">
+      </div>
+      <div class="field">
+        <label class="field-label">Confirm PIN</label>
+        <input type="password" inputmode="numeric" id="newPinInput2" placeholder="Re-enter PIN" maxlength="6">
+      </div>
+      <button class="btn btn-primary" onclick="repPinSetup()">Set PIN &amp; Continue</button>
+    </div>
+  `);
+}
+
+function renderRepChangePin(){
+  el(`
+    <div class="topbar">
+      <span class="switch-role" onclick="state.screen='rep'; render();">← Back</span>
+      <div class="brand">Fortune Zipper · Field Ops</div>
+      <h1>Change PIN</h1>
+      <div class="sub">${escapeHtml(state.myRepName)}</div>
+    </div>
+    <div class="content">
+      <div class="field"><label class="field-label">Current PIN</label><input type="password" inputmode="numeric" id="curPinInput" maxlength="6"></div>
+      <div class="field"><label class="field-label">New PIN</label><input type="password" inputmode="numeric" id="newPinInput" maxlength="6"></div>
+      <div class="field"><label class="field-label">Confirm New PIN</label><input type="password" inputmode="numeric" id="newPinInput2" maxlength="6"></div>
+      <button class="btn btn-primary" onclick="changeMyPin()">Update PIN</button>
+    </div>
+  `);
+}
+
+function renderRep(){
+  const rec = state.todayRecord;
+  const onDuty = rec.clockIn && !rec.clockOut;
+  const clockedOut = !!rec.clockOut;
+  const visits = rec.visits.slice().reverse();
+
+  let ringHtml;
+  if(!rec.clockIn){
+    ringHtml = `<div class="clock">--:--</div><div class="clock-label">Not clocked in</div>`;
+  } else if(onDuty){
+    ringHtml = `<div class="clock">${timeStr(rec.clockIn.time)}</div><div class="clock-label">On duty since</div>`;
+  } else {
+    ringHtml = `<div class="clock">${timeStr(rec.clockOut.time)}</div><div class="clock-label">Clocked out</div>`;
+  }
+
+  el(`
+    <div class="topbar">
+      <span class="switch-role"><span onclick="switchDevice()" style="cursor:pointer;">Switch user</span> · <span onclick="goChangePin()" style="cursor:pointer;">PIN</span></span>
+      <div class="brand">Fortune Zipper · Field Ops</div>
+      <h1>${state.myRepName}</h1>
+      <div class="sub">${new Date().toLocaleDateString('en-GB',{weekday:'long', day:'numeric', month:'short'})}</div>
+    </div>
+    <div class="content">
+      <div class="card">
+        <div class="duty-wrap">
+          <div class="duty-ring ${onDuty?'on':''}">
+            <div class="inner">
+              <div><span class="status-dot"></span><span class="status-word">${onDuty?'On Duty':clockedOut?'Shift Ended':'Off Duty'}</span></div>
+              ${ringHtml}
+            </div>
+          </div>
+        </div>
+        <div class="stat-row">
+          <div class="stat"><div class="num">${visits.length}</div><div class="lbl">Visits Today</div></div>
+          <div class="stat"><div class="num">${rec.clockIn?timeStr(rec.clockIn.time):'—'}</div><div class="lbl">Clock In</div></div>
+          <div class="stat"><div class="num">${rec.clockOut?timeStr(rec.clockOut.time):'—'}</div><div class="lbl">Clock Out</div></div>
+        </div>
+        <button class="btn btn-outline" onclick="openMyPlan()" style="margin-bottom:12px;">🗓 ${state.todayPlan && state.todayPlan.items.length ? `Edit My Plan (${state.todayPlan.items.filter(i=>i.done).length}/${state.todayPlan.items.length})` : 'Plan My Day'}</button>
+        <div class="top-actions">
+          ${!rec.clockIn ? `<button class="btn btn-primary" onclick="clockIn()">Clock In</button>` : ''}
+          ${onDuty ? `<button class="btn btn-outline" onclick="openCheckin()">${state.todayPlan && state.todayPlan.items.length ? '+ Log Extra Visit' : '+ Log Visit'}</button><button class="btn btn-danger" onclick="clockOut()">Clock Out</button>` : ''}
+          ${clockedOut ? `<div class="empty" style="padding:6px 0;">Shift complete for today. See you tomorrow.</div>` : ''}
+        </div>
+      </div>
+
+      ${state.todayPlan && state.todayPlan.items.length ? `
+      <div class="card">
+        <label class="field-label">Today's Plan (${state.todayPlan.items.filter(i=>i.done).length}/${state.todayPlan.items.length})</label>
+        ${state.todayPlan.items.map(it=>`
+          <div class="visit-item">
+            <div class="visit-time">${it.done?timeStr(it.doneAt):''}</div>
+            <div class="visit-dot" style="background:${it.done?'var(--on)':'var(--off)'};"></div>
+            <div class="visit-body" style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+              <div>
+                <div class="visit-client">${escapeHtml(it.client)}</div>
+                <div class="visit-notes">${it.done?'Visited':'Pending'}</div>
+              </div>
+              ${!it.done && onDuty ? `<button class="btn btn-outline" style="width:auto; padding:8px 14px; font-size:12px;" onclick="openCheckin('${it.id}')">Visit</button>` : ''}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+      ` : ''}
+
+      <div class="card">
+        <label class="field-label">Today's Visits</label>
+        ${visits.length ? visits.map(v=>`
+          <div class="visit-item">
+            <div class="visit-time">${timeStr(v.time)}</div>
+            <div class="visit-dot"></div>
+            <div class="visit-body">
+              <div class="visit-client">${escapeHtml(v.client)}</div>
+              ${v.notes?`<div class="visit-notes">${escapeHtml(v.notes)}</div>`:''}
+              <div class="visit-loc">${v.lat!=null?`📍 ${v.lat}, ${v.lng}`:'📍 location unavailable'}</div>
+            </div>
+          </div>
+        `).join('') : `<div class="empty">No visits logged yet</div>`}
+      </div>
+    </div>
+    ${state.modal==='checkin' ? renderCheckinModal() : ''}
+    ${state.modal==='myPlan' ? renderMyPlanModal() : ''}
+    ${state.modal==='partyRequest' ? renderPartyRequestModal() : ''}
+  `);
+}
+
+function openMyPlan(){
+  const existing = state.todayPlan && state.todayPlan.items.length
+    ? state.todayPlan.items.map(it=>({client: it.client}))
+    : [];
+  state.myPlanDraft = { items: existing };
+  state.modal = 'myPlan';
+  render();
+}
+
+function renderMyPlanModal(){
+  const draft = state.myPlanDraft;
+  const parties = getPartiesForRep(state.myRepId);
+  const addedClients = new Set(draft.items.map(it=>it.client.trim()).filter(Boolean));
+  let quickAdd = '';
+  if(parties.length){
+    const chips = parties.map((p,i)=>{
+      const added = addedClients.has(p);
+      return `<span class="badge ${added?'on':'off'}" style="${added?'':'cursor:pointer;'} margin:3px 4px 0 0;" ${added?'':`onclick="myQuickAddParty(${i})"`}>${added?'✓ ':''}${escapeHtml(p)}</span>`;
+    }).join('');
+    quickAdd = `
+      <div class="field">
+        <label class="field-label">Your Parties (${parties.length})</label>
+        <button class="btn btn-outline" style="margin-bottom:10px;" onclick="myQuickAddAllParties()">+ Add All ${parties.length} Parties</button>
+        <div>${chips}</div>
+      </div>
+    `;
+  }
+  const rows = draft.items.map((it,i)=>`
+    <div style="display:flex; gap:8px; margin-bottom:8px; align-items:center;">
+      <div style="flex:1; padding:10px 12px; background:var(--cream); border-radius:10px; font-size:14px;">${escapeHtml(it.client)}</div>
+      <button class="link-btn" style="color:var(--danger); font-size:20px; line-height:1;" onclick="myRemovePlanRow(${i})">✕</button>
+    </div>
+  `).join('');
+  return `
+    <div class="modal-bg" onclick="if(event.target===this) closeModal()">
+      <div class="modal">
+        <button class="modal-close" onclick="closeModal()">✕</button>
+        <h3>Plan My Day</h3>
+        <div style="font-size:12px; color:var(--muted); margin-bottom:10px;">Only you can see this. Pick from your allocated parties${parties.length?'':' — none allocated yet'}.</div>
+        ${quickAdd}
+        ${rows ? `<div class="field"><label class="field-label">Planned Visits</label>${rows}</div>` : ''}
+        <button class="btn btn-ghost" onclick="openPartyRequest()" style="margin-bottom:12px;">+ Request a New Party</button>
+        <button class="btn btn-primary" onclick="saveMyPlan()">Save My Plan</button>
+      </div>
+    </div>
+  `;
+}
+
+function myQuickAddParty(idx){
+  const draft = state.myPlanDraft;
+  const parties = getPartiesForRep(state.myRepId);
+  const p = parties[idx];
+  if(!p) return;
+  if(draft.items.some(it=>it.client.trim()===p)) return;
+  if(draft.items.length===1 && !draft.items[0].client.trim()){
+    draft.items[0].client = p;
+  } else {
+    draft.items.push({client:p});
+  }
+  render();
+}
+
+function myQuickAddAllParties(){
+  const draft = state.myPlanDraft;
+  const parties = getPartiesForRep(state.myRepId);
+  if(!parties.length) return;
+  const existing = new Set(draft.items.map(it=>it.client.trim()).filter(Boolean));
+  const toAdd = parties.filter(p=>!existing.has(p));
+  if(!toAdd.length){ toast('All your parties are already in the plan'); return; }
+  if(draft.items.length===1 && !draft.items[0].client.trim()){
+    draft.items = [];
+  }
+  toAdd.forEach(p=>draft.items.push({client:p}));
+  render();
+  toast(`Added ${toAdd.length} part${toAdd.length!==1?'ies':'y'} to your plan`);
+}
+
+function myRemovePlanRow(i){ state.myPlanDraft.items.splice(i,1); render(); }
+
+async function saveMyPlan(){
+  const draft = state.myPlanDraft;
+  const prevDone = {};
+  if(state.todayPlan){ state.todayPlan.items.forEach(it=>{ if(it.done) prevDone[it.client] = it; }); }
+  const items = draft.items
+    .map((it,idx)=>{
+      const client = it.client.trim();
+      const carried = prevDone[client];
+      return {
+        id: carried ? carried.id : `p${idx}-${Date.now()}`,
+        client, done: !!carried, doneAt: carried ? carried.doneAt : null,
+        lat: carried ? carried.lat : null, lng: carried ? carried.lng : null
+      };
+    })
+    .filter(it=>it.client);
+  if(!items.length){ toast('Add at least one client', true); return; }
+  const plan = { repId: state.myRepId, repName: state.myRepName, date: state.today, items };
+  const ok = await storageSet(planKey(state.today, state.myRepId), JSON.stringify(plan), true);
+  if(ok){
+    state.todayPlan = plan;
+    state.modal = null;
+    toast('Your plan is saved');
+    render();
+  }
+}
+
+function renderCheckinModal(){
+  let prefill = '';
+  let planNote = '';
+  if(state.pendingPlanItemId && state.todayPlan){
+    const item = state.todayPlan.items.find(i=>i.id===state.pendingPlanItemId);
+    if(item){ prefill = item.client; planNote = `<div style="font-size:12px; color:var(--muted); margin-bottom:10px;">📌 Logging a planned visit</div>`; }
+  }
+  const parties = getPartiesForRep(state.myRepId);
+  // A plan item's client is guaranteed to already be allocated (assigning a plan auto-allocates
+  // it — see savePlanDraft), but keep a defensive fallback option just in case it isn't.
+  const extra = (prefill && !parties.includes(prefill)) ? `<option value="${escapeHtml(prefill)}" selected>${escapeHtml(prefill)}</option>` : '';
+  const options = parties.map(p=>`<option value="${escapeHtml(p)}" ${prefill===p?'selected':''}>${escapeHtml(p)}</option>`).join('');
+  return `
+    <div class="modal-bg" onclick="if(event.target===this) closeModal()">
+      <div class="modal">
+        <button class="modal-close" onclick="closeModal()">✕</button>
+        <h3>Log Client Visit</h3>
+        ${planNote}
+        <div class="field">
+          <label class="field-label">Client / Party Name</label>
+          ${parties.length ? `
+            <select id="clientNameSelect" onchange="onCheckinClientChange()">
+              <option value="">Select from your ${parties.length} parties…</option>
+              ${extra}${options}
+              <option value="__request__">+ Request a new party (needs admin approval)</option>
+            </select>
+          ` : `
+            <div class="empty" style="padding:14px 0;">No parties allocated to you yet.</div>
+            <button class="btn btn-outline" type="button" onclick="openPartyRequest()">+ Request a Party</button>
+          `}
+        </div>
+        ${parties.length ? `
+        <div class="field">
+          <label class="field-label">Reason for Visit *</label>
+          <select id="visitReasonSelect" onchange="onCheckinReasonChange()">
+            <option value="">Select a reason…</option>
+            ${VISIT_REASONS.map(r=>`<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join('')}
+          </select>
+          <textarea id="visitNotesInput" rows="2" placeholder="Add detail…" style="margin-top:8px; display:none;"></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="submitCheckin()">Save Visit</button>
+        ` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function onCheckinReasonChange(){
+  const sel = document.getElementById('visitReasonSelect');
+  const notes = document.getElementById('visitNotesInput');
+  if(sel.value === ''){
+    notes.style.display = 'none';
+  } else if(sel.value === 'Other'){
+    notes.style.display = 'block';
+    notes.placeholder = 'Describe the reason for visit';
+    notes.value = '';
+    notes.focus();
+  } else {
+    notes.style.display = 'block';
+    notes.placeholder = 'Add detail (optional)';
+  }
+}
+
+function onCheckinClientChange(){
+  const sel = document.getElementById('clientNameSelect');
+  if(sel.value === '__request__'){
+    openPartyRequest();
+  }
+}
+
+function renderPartyRequestModal(){
+  return `
+    <div class="modal-bg" onclick="if(event.target===this) closeModal()">
+      <div class="modal">
+        <button class="modal-close" onclick="closeModal()">✕</button>
+        <h3>Request a Party</h3>
+        <div style="font-size:12px; color:var(--muted); margin-bottom:10px;">This goes to your admin for approval. Once allocated, it'll appear in your party list for check-ins and planning.</div>
+        <div class="field">
+          <label class="field-label">Party / Client Name</label>
+          <input type="text" id="reqPartyInput" placeholder="e.g. Classic Fashion Ltd.">
+        </div>
+        <div class="field">
+          <label class="field-label">Note (optional)</label>
+          <textarea id="reqNoteInput" rows="2" placeholder="Why you're visiting them, how you got the lead, etc."></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="submitPartyRequest()">Send Request</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderAdminLogin(){
+  el(`
+    <div class="topbar">
+      <span class="switch-role" onclick="state.screen='rolePick'; render();">← Back</span>
+      <div class="brand">Fortune Zipper · Field Ops</div>
+      <h1>Admin Login</h1>
+      <div class="sub">Only authorized admins can enter</div>
+    </div>
+    <div class="content">
+      ${!state.admins.length ? `<div style="font-size:12px; color:var(--muted); margin-bottom:14px;">First time setup: sign in with <b>admin</b> / <b>Sales@2025</b>, then create your own account under Manage → Admins.</div>` : ''}
+      <div class="field">
+        <label class="field-label">Username</label>
+        <input type="text" id="adminUserInput" placeholder="Username" autocapitalize="off">
+      </div>
+      <div class="field">
+        <label class="field-label">Password</label>
+        <input type="password" id="adminPinInput" placeholder="Password">
+      </div>
+      <button class="btn btn-navy" onclick="adminLogin()">Enter Dashboard</button>
+    </div>
+  `);
+}
+
+function renderAdminPlan(){
+  const draft = state.adminPlanDraft;
+  const repOptions = state.reps.map(r=>`<option value="${r.id}" ${draft.repId===r.id?'selected':''}>${escapeHtml(r.name)}</option>`).join('');
+  const rows = draft.items.map((it,i)=>`
+    <div style="display:flex; gap:8px; margin-bottom:8px; align-items:center;">
+      <input type="text" value="${escapeHtml(it.client)}" placeholder="Client / party name" oninput="updatePlanRow(${i}, this.value)" style="flex:1;">
+      ${draft.items.length>1 ? `<button class="link-btn" style="color:var(--danger); font-size:20px; line-height:1;" onclick="removePlanRow(${i})">✕</button>` : ''}
+    </div>
+  `).join('');
+
+  const parties = draft.repId ? getPartiesForRep(draft.repId) : [];
+  const addedClients = new Set(draft.items.map(it=>it.client.trim()).filter(Boolean));
+  let quickAdd = '';
+  if(draft.repId && parties.length){
+    const chips = parties.map((p,i)=>{
+      const added = addedClients.has(p);
+      return `<span class="badge ${added?'on':'off'}" style="${added?'':'cursor:pointer;'} margin:3px 4px 0 0;" ${added?'':`onclick="quickAddParty(${i})"`}>${added?'✓ ':''}${escapeHtml(p)}</span>`;
+    }).join('');
+    quickAdd = `
+      <div class="field">
+        <label class="field-label">Quick Add from Party List (${parties.length})</label>
+        <button class="btn btn-outline" style="margin-bottom:10px;" onclick="quickAddAllParties()">+ Add All ${parties.length} Parties</button>
+        <div>${chips}</div>
+      </div>
+    `;
+  } else if(draft.repId){
+    quickAdd = `<div class="field"><div class="empty" style="padding:10px 0;">No parties on file for this rep — type client names manually below.</div></div>`;
+  }
+
+  el(`
+    <div class="topbar">
+      <span class="switch-role" onclick="state.screen='admin'; render();">← Back</span>
+      <div class="brand">Fortune Zipper · Field Ops</div>
+      <h1>Assign Daily Plan</h1>
+      <div class="sub">Set which clients a rep should visit</div>
+    </div>
+    <div class="content">
+      <div class="field">
+        <label class="field-label">Sales Rep</label>
+        <select id="planRepSelect" onchange="onPlanRepOrDateChange()">
+          <option value="">Select rep…</option>
+          ${repOptions}
+        </select>
+      </div>
+      <div class="field">
+        <label class="field-label">Date</label>
+        <input type="date" id="planDateInput" value="${draft.date}" onchange="onPlanRepOrDateChange()">
+      </div>
+      ${quickAdd}
+      <div class="field">
+        <label class="field-label">Planned Client Visits</label>
+        ${rows}
+        <button class="btn btn-ghost" onclick="addPlanRow()" style="margin-top:4px;">+ Add Another Client</button>
+      </div>
+      <button class="btn btn-primary" onclick="savePlanDraft()">Save Plan</button>
+    </div>
+  `);
+}
+
+function renderAdmin(){
+  const recs = state.admin.records;
+  const onDutyCount = recs.filter(r=>r.clockIn && !r.clockOut).length;
+  const totalVisits = recs.reduce((s,r)=>s+r.visits.length,0);
+
+  const rows = recs.map(r=>{
+    let status;
+    if(r.clockIn && !r.clockOut){
+      const lastPing = (r.pings && r.pings.length) ? r.pings[r.pings.length-1].time : r.clockIn.time;
+      const staleMins = Math.round((Date.now() - lastPing) / 60000);
+      status = staleMins > 25
+        ? `<span class="badge miss">⚠ Signal lost ${staleMins}m</span>`
+        : `<span class="badge on">On Duty · live</span>`;
+    } else if(r.clockOut){
+      status = `<span class="badge off">Done</span>`;
+    } else {
+      status = `<span class="badge off">Not Started</span>`;
+    }
+    const plan = state.admin.plans[r.repId];
+    const planBadge = planBadgeHtml(r, plan);
+    const expanded = state.admin.expandedRepId === r.repId;
+    return `
+      <tr class="rep-row" onclick="adminToggleExpand('${r.repId}')">
+        <td class="rep-name-cell">${escapeHtml(r.repName)}</td>
+        <td>${status}</td>
+        <td>${r.clockIn?timeStr(r.clockIn.time):'—'}</td>
+        <td>${r.clockOut?timeStr(r.clockOut.time):'—'}</td>
+        <td>${planBadge}</td>
+        <td>${r.visits.length}</td>
+      </tr>
+      ${expanded ? `<tr><td colspan="6" style="background:var(--cream); border-radius:8px;">
+        ${plan ? `
+          <div style="padding:10px 4px 2px; font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:var(--muted);">Daily Plan (${plan.items.filter(i=>i.done).length}/${plan.items.length})</div>
+          ${plan.items.map(it=>`
+            <div class="visit-item" style="padding:7px 4px;">
+              <div class="visit-time">${it.done?timeStr(it.doneAt):'—'}</div>
+              <div class="visit-dot" style="background:${it.done?'var(--on)':'var(--off)'};"></div>
+              <div class="visit-body">
+                <div class="visit-client">${escapeHtml(it.client)} ${it.done?'✅':'⏳ pending'}</div>
+              </div>
+            </div>
+          `).join('')}
+        ` : `<div style="padding:10px 4px 2px; font-size:12px; color:var(--muted);">No plan assigned for this date</div>`}
+        <div style="padding:10px 4px 2px; font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:var(--muted);">Clock Log</div>
+        ${r.clockLog && r.clockLog.length ? r.clockLog.map(c=>`
+          <div class="visit-item" style="padding:7px 4px;">
+            <div class="visit-time">${timeStr(c.time)}</div>
+            <div class="visit-dot" style="background:${c.type==='in'?'var(--on)':'var(--danger)'};"></div>
+            <div class="visit-body">
+              <div class="visit-client">${c.type==='in'?'Clocked In':'Clocked Out'}</div>
+              <div class="visit-loc">${c.lat!=null?`📍 ${c.lat}, ${c.lng}`:'no location'}</div>
+            </div>
+          </div>
+        `).join('') : `<div class="empty" style="padding:10px;">No clock events</div>`}
+        ${r.clockIn && !r.clockOut ? `<div style="padding:2px 4px 8px; font-size:11px; color:var(--muted);">📡 ${r.pings?r.pings.length:0} tracking ping${(r.pings&&r.pings.length!==1)?'s':''} today · last update ${r.pings&&r.pings.length?timeStr(r.pings[r.pings.length-1].time):'—'}</div>` : ''}
+        <div style="padding:10px 4px 2px; font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:var(--muted);">Visit Log</div>
+        ${r.visits.length ? r.visits.map(v=>`
+          <div class="visit-item" style="padding:8px 4px;">
+            <div class="visit-time">${timeStr(v.time)}</div>
+            <div class="visit-dot"></div>
+            <div class="visit-body">
+              <div class="visit-client">${escapeHtml(v.client)} ${!v.planItemId?'<span style="color:var(--coral); font-weight:700; font-size:11px;">· extra</span>':''}</div>
+              ${v.notes?`<div class="visit-notes">${escapeHtml(v.notes)}</div>`:''}
+              <div class="visit-loc">${v.lat!=null?`📍 ${v.lat}, ${v.lng}`:'no location'}</div>
+            </div>
+          </div>`).join('') : `<div class="empty" style="padding:14px;">No visits logged</div>`}
+      </td></tr>` : ''}
+    `;
+  }).join('');
+
+  el(`
+    <div class="topbar">
+      <span class="switch-role" onclick="adminBack()">Log out</span>
+      <div class="brand">Fortune Zipper · Field Ops</div>
+      <h1>Admin Dashboard</h1>
+      <div class="sub">${recs.length} rep${recs.length!==1?'s':''} recorded · ${state.admin.syncError ? '<span style="color:var(--coral);">sync error</span>' : (state.admin.lastSync ? 'synced '+timeStr(state.admin.lastSync) : 'syncing…')} · auto-refreshes every 60s</div>
+    </div>
+    <div class="content">
+      ${state.admin.syncError ? `
+        <div class="card" style="padding:10px 12px; margin-bottom:12px; border:1px solid var(--coral); background:#fff5f4;">
+          <div style="font-weight:700; color:var(--coral); font-size:13px;">Sync error — data below may be incomplete</div>
+          <div style="font-size:12px; color:var(--muted); margin-top:2px;">${escapeHtml(state.admin.syncError.op)} failed: ${escapeHtml(String(state.admin.syncError.status))} ${escapeHtml(state.admin.syncError.message||'')}</div>
+          <button class="btn btn-outline" style="margin-top:8px; height:34px;" onclick="adminTestSync()">Run connection test</button>
+        </div>
+      ` : ''}
+      <div style="display:flex; gap:8px; align-items:flex-end; margin-bottom:12px;">
+        <div class="field" style="flex:1; margin-bottom:0;">
+          <label class="field-label">Date</label>
+          <input type="date" value="${state.admin.date}" onchange="adminChangeDate(this.value)">
+        </div>
+        <button class="btn btn-outline" style="width:auto; padding:0 16px; height:44px;" onclick="manualRefreshAdmin()">🔄 Refresh</button>
+      </div>
+
+      <div style="display:flex; gap:8px; margin-bottom:16px;">
+        <button class="btn btn-outline" style="flex:1;" onclick="goAdminPlan()">+ Assign Plan</button>
+        <button class="btn btn-outline" style="flex:1;" onclick="goAdminManage()">⚙ Manage${state.partyRequests.length?` (${state.partyRequests.length})`:''}</button>
+      </div>
+
+      <div class="stat-row" style="margin-bottom:16px;">
+        <div class="stat"><div class="num">${onDutyCount}</div><div class="lbl">On Duty Now</div></div>
+        <div class="stat"><div class="num">${recs.length}</div><div class="lbl">Reps Active</div></div>
+        <div class="stat"><div class="num">${totalVisits}</div><div class="lbl">Total Visits</div></div>
+      </div>
+
+      <div class="tabs">
+        <div class="tab ${state.admin.tab==='list'?'active':''}" onclick="adminSetTab('list')">List View</div>
+        <div class="tab ${state.admin.tab==='map'?'active':''}" onclick="adminSetTab('map')">Map View</div>
+        <div class="tab ${state.admin.tab==='log'?'active':''}" onclick="adminSetTab('log')">Visit Log</div>
+      </div>
+
+      ${state.admin.loading ? `<div class="empty">Loading records…</div>` : ''}
+
+      ${!state.admin.loading && state.admin.tab==='list' ? `
+        <div class="card" style="padding:12px;">
+          ${recs.length ? `
+            <table class="admin-table">
+              <thead><tr><th>Rep</th><th>Status</th><th>In</th><th>Out</th><th>Plan</th><th>Visits</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          ` : `<div class="empty">No records for this date yet</div>`}
+        </div>
+      ` : ''}
+
+      ${!state.admin.loading && state.admin.tab==='map' ? `
+        <div class="card" style="padding:12px;">
+          <div id="map"></div>
+          <div style="font-size:11px; color:var(--muted); margin-top:8px;">
+            🟢 Clock-in &nbsp; 🔴 Clock-out &nbsp; 🟠 Visit &nbsp; 🔵 Live location &nbsp; 🟡 Signal lost &nbsp; ⚪ Tracking trail
+          </div>
+        </div>
+      ` : ''}
+
+      ${state.admin.tab==='log' ? renderAdminLog() : ''}
+    </div>
+  `);
+}
+
+function renderAdminLog(){
+  const log = state.admin.log;
+  const repOptions = state.reps.map(r=>`<option value="${r.id}" ${log.repId===r.id?'selected':''}>${escapeHtml(r.name)}</option>`).join('');
+  const rows = log.rows.map(r=>`
+    <tr>
+      <td>${r.date}</td>
+      <td>${escapeHtml(r.repName)}</td>
+      <td>${escapeHtml(r.client)}</td>
+      <td>${escapeHtml(r.reason) || '<span style="color:var(--muted);">—</span>'}</td>
+      <td>${r.time}</td>
+      <td>${r.type==='Extra' ? '<span style="color:var(--coral); font-weight:700;">Extra</span>' : 'Planned'}</td>
+    </tr>
+  `).join('');
+  return `
+    <div class="card" style="padding:12px; margin-bottom:12px;">
+      <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+        <div style="flex:1; min-width:120px;">
+          <label class="field-label">From</label>
+          <input type="date" id="logFromInput" value="${log.from}">
+        </div>
+        <div style="flex:1; min-width:120px;">
+          <label class="field-label">To</label>
+          <input type="date" id="logToInput" value="${log.to}">
+        </div>
+      </div>
+      <div class="field">
+        <label class="field-label">Executive</label>
+        <select id="logRepSelect">
+          <option value="">All Executives</option>
+          ${repOptions}
+        </select>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-outline" style="flex:1;" onclick="loadVisitLog()">Apply Filter</button>
+        <button class="btn btn-primary" style="flex:1;" onclick="exportVisitLogCSV()">⬇ Export CSV</button>
+      </div>
+    </div>
+    ${log.syncError ? `
+      <div class="card" style="padding:10px 12px; margin-bottom:12px; border:1px solid var(--coral); background:#fff5f4;">
+        <div style="font-weight:700; color:var(--coral); font-size:13px;">Sync error — results below may be incomplete</div>
+        <div style="font-size:12px; color:var(--muted); margin-top:2px;">${escapeHtml(log.syncError.op)} failed: ${escapeHtml(String(log.syncError.status))} ${escapeHtml(log.syncError.message||'')}</div>
+        <button class="btn btn-outline" style="margin-top:8px; height:34px;" onclick="adminTestSync()">Run connection test</button>
+      </div>
+    ` : ''}
+    <div class="card" style="padding:12px;">
+      ${log.loading ? `<div class="empty">Loading visit log…</div>` : (
+        log.rows.length ? `
+          <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">${log.rows.length} visit${log.rows.length!==1?'s':''} · ${log.from} to ${log.to}</div>
+          <div style="overflow-x:auto;">
+            <table class="admin-table">
+              <thead><tr><th>Date</th><th>Executive</th><th>Party</th><th>Reason</th><th>Time</th><th>Type</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        ` : `<div class="empty">No visits found for this range</div>`
+      )}
+    </div>
+  `;
+}
+
+function planBadgeHtml(rec, plan){
+  if(!plan) return `<span class="badge off">No Plan</span>`;
+  const total = plan.items.length;
+  const done = plan.items.filter(i=>i.done).length;
+  if(total>0 && done===total) return `<span class="badge on">${done}/${total} Done</span>`;
+  if(done===0 && rec.clockOut) return `<span class="badge miss">${done}/${total} Missed</span>`;
+  return `<span class="badge warn">${done}/${total}</span>`;
+}
+
+function escapeHtml(s){
+  return (s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+init();
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+[[redirects]]
+  from = "/api/kv"
+  to = "/.netlify/functions/kv"
+  status = 200
+
+[[redirects]]
+  from = "/api/kv-list"
+  to = "/.netlify/functions/kv-list"
+  status = 200
